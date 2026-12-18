@@ -2,6 +2,7 @@
 import * as D from './data.js';
 import { total, sumUnits, armyPower, cityDefense, autoResolve, surround } from './combat.js';
 import { EVENTS } from './events.js';
+import { fam, spouseIs, guardian, guardYield, ACTIONS as FAMILY, familySeason, unionReady, union } from './family.js';
 import { planNations, nationEconomy } from './ai.js';
 import { createBattle, stepBattle, battleAct } from './tactics.js';
 
@@ -44,6 +45,7 @@ export function newGame({ scenario = 'standard', difficulty = 'normal', timed = 
     proposals: [], events: [], spoils: [], memos: [], captives: [], scouts: {}, convoys: [], routes: {}, envoys: 2, log: [], queue: [], battle: null, over: null, unified: false, lastEvents: {},
     stats: { battles: 0, wins: 0, captured: 0, vassals: 0, lost: 0, stamps: 0 }, history: [],
   };
+  fam(s);
   for (const d of D.CITIES) {
     if (!S.nations.includes(d.nation)) continue;
     const p = d.nation === ME;
@@ -100,7 +102,8 @@ export function cityYield(s, c, se = season(s)) {
   const tm = c.exempt > 0 ? 0 : TAX[s.tax].mul * (r === 'juntian' ? 0.9 : 1), of = 0.55 + c.order / 200;
   const guard = armiesAt(s, c.id).length ? 1.15 : 1; // 將軍專屬「護境」：駐軍之城商路收益增加
   const trade = (5 * c.market + (c.crop === 'silk' ? c.pop * 0.05 : 0)) * of * guard * (c.bandits ? 0.5 : 1) * (has('junshu') ? 1.25 : 1) * (r === 'zhongshang' ? 1.45 : 1) * (c.occupied ? 0.5 : 1);
-  return { food: f, levy: f * Math.min(0.6, 0.32 * tm), tax: c.pop * 0.055 * tm * of * (c.occupied ? 0.5 : 1), trade, eat };
+  const gm = guardYield(s, c.id), cj = gm * (spouseIs(s, 'chijia') ? 1.08 : 1); f *= gm; // 子嗣監管、伴侶持家
+  return { food: f, levy: f * Math.min(0.6, 0.32 * tm), tax: c.pop * 0.055 * tm * of * (c.occupied ? 0.5 : 1) * cj, trade: trade * cj, eat };
 }
 export const tradeIncome = (s, n) => (['lan', 'cang'].includes(n) ? 14 : 8) * (s.nations[n].status === 'ally' ? 1.4 : 1);
 export function forecast(s) {
@@ -223,6 +226,7 @@ export const PROPOSALS = {
     name: a => `勸${N_(a.nation)}稱臣`, desc: (s, a) => `威望 −10；臣服之勢 ${vassalScore(s, a.nation)}／${VASSAL_NEED}`, ok: (s, a) => nat(s, a) && nat(s, a).status !== 'vassal' && s.prestige >= 10,
     fx: (s, a) => { const v = vassalScore(s, a.nation); s.prestige = clamp(s.prestige - 10); if (v >= VASSAL_NEED) makeVassal(s, a.nation); else { nat(s, a).rel = clamp(nat(s, a).rel - 8, -100, 100); log(s, `${N_(a.nation)}君臣大怒，逐我使者。（威望 −10）`, 'both', 'bad'); } },
   },
+  union: { name: () => '相府、將府聯姻', desc: () => '兩家子嗣結為連理：猜忌 −20、威望 +3（僅一次）', ok: s => unionReady(s), fx: s => union(s, { log: (t, a, k) => log(s, t, a, k) }) },
   capital: {
     name: a => `遷都${CITY[a.city].name}`, desc: () => '金 −80；糧道改由新都起算', ok: (s, a) => { const c = cit(s, a); return c?.owner === ME && !c.occupied && a.city !== s.capital && s.gold >= 80; },
     fx: (s, a) => { const c = cit(s, a), o = s.cities[s.capital]; s.gold -= 80; o.loyal = clamp(o.loyal - 12); s.capital = a.city; c.wall = Math.max(3, c.wall); c.loyal = clamp(c.loyal + 12); log(s, `遷都${CITY[a.city].name}，百官車駕綿延十里。`); },
@@ -312,7 +316,7 @@ const GOVERN = {
       const c = own(s, a.city), n = Math.floor(num(a.n)); if (!c || !has(UNITS, a.unit) || !(n > 0 && n <= 50)) return '無效徵兵';
       if (c.occupied || c.revolt) return '民心未附，無法徵兵'; if (c.siege) return '城池被圍'; if (a.unit === 'navy' && !CITY[c.id].port) return '水軍須在水域城池招募';
       if (troops(s) + n > quotaMax(s)) return `超過相國所定徵兵上限（${(quotaMax(s) / 10).toFixed(1)} 萬）`; if (n > c.pop * 0.12) return '此城壯丁不足';
-      const cost = UNITS[a.unit].cost * n, e = need(s, cost); if (e) return e;
+      const cost = Math.ceil(UNITS[a.unit].cost * n * (spouseIs(s, 'jingsuan') ? 0.88 : 1)), e = need(s, cost); if (e) return e;
       const x = armiesAt(s, c.id)[0] || (armiesOf(s, ME).length >= 14 ? null : makeArmy(s, ME, c.id, {}, { morale: 65 })); if (!x) return '統軍之將不足';
       s.gold -= cost; const f = n / c.pop, t = total(x); c.pop -= n; c.warm = clamp(c.warm - f * 70); c.loyal = clamp(c.loyal - f * 40);
       if (season(s) === 0) c.harvest = Math.max(0.5, c.harvest - f * 2.2); // 春耕徵兵，秋收受損
@@ -417,6 +421,7 @@ export function act(s, role, a) {
   if (has(ANYTIME, t)) return ANYTIME[t](s, a, role) ?? null;
   if (has(GOVERN[other(role)], t)) return `此事歸${ROLE[other(role)]}掌管`;
   const f = has(GOVERN[role], t) ? GOVERN[role][t] : has(SHARED, t) ? SHARED[t] : null;
+  if (has(FAMILY, t)) return s.phase !== 'govern' ? '家事須在施政階段辦理' : FAMILY[t](s, a, role, { rnd: () => rnd(s), log: (x, y, k) => log(s, x, y, k), role: r => ROLE[r] }) ?? null;
   if (!f) return '無效指令'; if (s.phase !== 'govern') return '此事須在施政階段辦理';
   return f(s, a) ?? null;
 }
@@ -629,6 +634,7 @@ function people(s) {
     let w = T[c.exempt > 0 ? 'low' : s.tax].warm + (s.quota >= 20 ? -3 : s.quota >= 15 ? -1.5 : 0) - (draft > 0.14 ? 2 : 0) - (has('jinjiu') ? 1 : 0) + (s.reform === 'juntian' ? 2 : 0), k = s.discipline === 'strict' ? 1 : 0, l = (has('keju') ? 1.5 : 0) - (s.reform === 'jungong' ? 0.5 : 0);
     if (c.grain <= 0) { const big = -c.grain > c.pop * 0.05; c.grain = 0; w -= big ? 14 : 7; c.pop = Math.round(c.pop * (big ? 0.96 : 0.99)); log(s, `${n}糧倉見底，民有饑色。`, 'chancellor', 'bad'); } else w += ratio > 3 ? 3 : ratio > 1.5 ? 1 : -2;
     c.order = clamp(c.order - 3 + (guard ? 8 : 0) + (has('baojia') ? 4 : 0) + (c.warm < 30 ? -6 : c.warm > 60 ? 2 : 0) - (c.bandits ? 4 : 0)); // 護境：駐軍提升治安
+    if (guardian(s, c.id)) { c.order = clamp(c.order + 3); l += 1; } if (guard && spouseIs(s, 'haoxia')) c.order = clamp(c.order + 3); if (spouseIs(s, 'renxin')) w += 1.5; // 家族加成
     const hunt = g.find(a => a.stance === 'bandit');
     if (hunt) { c.order = clamp(c.order + 12); if (c.bandits) { c.bandits = false; c.calm = clamp(c.calm + 10); s.gold += 8; s.prestige = clamp(s.prestige + 1); log(s, `${hunt.name}軍剿平${n}盜匪，繳獲 8 金。`, 'both', 'good'); lose(s, hunt, 0.03); } }
     if (!c.bandits && c.order < 28 && rnd(s) < 0.35) { c.bandits = true; log(s, `${n}盜匪蜂起，商旅斷絕。`, 'chancellor', 'bad'); }
@@ -663,6 +669,7 @@ function endSeason(s) {
   for (const a of armiesOf(s, ME)) if (a.risky && a.at !== s.capital && rnd(s) < 0.03) { const n = atWar(s)[0]; if (n) { log(s, `${a.name}率部叛逃${N_(n)}！`, 'both', 'bad'); if (a.siegeOf) endSiege(s, a); delete s.armies[a.id]; s.suspicion = clamp(s.suspicion + 6); } }
   s.mobilized = Math.max(0, s.mobilized - 1); s.reformCd = Math.max(0, s.reformCd - 1); s.amnestyCd = Math.max(0, s.amnestyCd - 1); s.dispatched = false; s.envoys = 2; s.suspicion = clamp(s.suspicion - 0.5);
   nationEconomy(s, { rnd: () => rnd(s), log: (t, a, k) => log(s, t, a, k), feud: (a, b, on) => feud(s, a, b, on), declare: n => declareWar(s, n, false), name: N_ });
+  familySeason(s, { rnd: () => rnd(s), log: (t, a, k) => log(s, t, a, k) });
   const m = nationMorale(s);
   s.history.push({ t: s.turn, gold: Math.round(s.gold), food: Math.round(s.food), morale: Math.round(m), cities: mine(s).length, troops: Math.round(troops(s)), susp: Math.round(s.suspicion) });
   if (checkOver(s, m)) return;

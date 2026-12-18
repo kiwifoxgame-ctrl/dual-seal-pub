@@ -2,6 +2,7 @@
 import { act, mine, armiesOf, armiesAt, atWar, alive, troops, population, quotaMax, forecast, nationMorale, cityMorale, season, buildCost, wallCost, supplyRoute, vassalScore, VASSAL_NEED, inCore, capitalOf, rnd, friendly, pathFind } from './engine.js';
 import { ADJ, CITY, MEMO, UNITS, other } from './data.js';
 import { total, armyPower, cityDefense, sumUnits, surround } from './combat.js';
+import { isAdult, guardian, unionReady } from './family.js';
 const ME = 'jing';
 
 const say = (s, r, o) => { if (!(o.key && s.memos.some(m => m.by === r && m.key === o.key && m.city === (o.city || null) && (m.req ? !m.done : s.turn - m.t < 3) && s.turn - m.t < 4)) && !s.memos.some(m => m.by === r && m.t === s.turn && m.key === (o.key || null) && m.city === (o.city || null) && (o.text || '') === m.text)) act(s, r, { type: 'memo', ...o }); };
@@ -70,7 +71,15 @@ function suggest(s, role, persona) { // 主動提案
   const reach = ns.filter(n => ['peace'].includes(s.nations[n].status) && s.nations[n].rel < 30 && mine(s).some(c => ADJ[c.id].some(e => s.cities[e.to]?.owner === n))).sort((a, b) => troops(s, a) - troops(s, b)), k = { loyal: 1.0, cautious: 1.4, bold: 0.8 }[persona];
   if (atWar(s).length === 0 && reach.length && s.turn >= 3 && warReady(s, reach[0], k) && season(s) !== 3) can('war', { nation: reach[0] });
 }
+// 家事：成婚、派成年子嗣監管城池、提議聯姻
+function household(s, role, persona) {
+  const F = s.family?.[role]; if (!F) return;
+  if (!F.spouse && s.gold >= 45) act(s, role, { type: 'marry', v: { chancellor: { loyal: 'renxin', cautious: 'chijia', bold: 'shuxiang' }, general: { loyal: 'jiangmen', cautious: 'jingsuan', bold: 'haoxia' } }[role][persona] });
+  for (const k of F.kids) if (isAdult(s, k) && !k.city) { const l = mine(s).filter(c => !guardian(s, c.id) && !c.siege).sort((a, b) => (role === 'general' ? isFront(s, b.id) - isFront(s, a.id) : 0) || b.pop - a.pop); if (l[0]) act(s, role, { type: 'ward', kid: k.id, city: l[0].id }); }
+  if (unionReady(s) && !s.proposals.some(p => p.type === 'union')) act(s, role, { type: 'propose', p: { type: 'union', args: {} } });
+}
 function chancellor(s, persona) {
+  household(s, 'chancellor', persona);
   const A = a => act(s, 'chancellor', a), f = () => forecast(s), m = nationMorale(s), war = atWar(s).length > 0;
   const yearFood = troops(s) * 0.5 * (4 - (season(s) === 3 ? 0 : season(s))), starving = s.food < troops(s) * 0.7;
   A({ type: 'tax', v: m < 45 ? 'low' : s.gold < 25 && m > 58 ? 'high' : m > 72 && s.gold < 80 ? 'high' : 'normal' });
@@ -90,6 +99,7 @@ function chancellor(s, persona) {
   if (starving && troops(s) > 12) say(s, 'chancellor', { key: 'stop' });
 }
 function general(s, persona) {
+  household(s, 'general', persona);
   const A = a => act(s, 'general', a), war = atWar(s), my = () => armiesOf(s, ME);
   for (const c of mine(s)) if (c.revolt && armiesAt(s, c.id).length) A({ type: 'suppress', city: c.id });
   A({ type: 'discipline', v: 'strict' });

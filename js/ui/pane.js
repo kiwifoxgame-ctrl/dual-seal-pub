@@ -1,6 +1,7 @@
 // 職位面板：相國（內政）與大將軍（軍事）各自的地圖 + 分頁
 import { CITY, NATIONS, TAX, BUILD, EDICTS, REFORMS, DISCIPLINE, STRATAGEM, UNITS, TERRAIN, MEMO, ROLE, ADJ } from '../core/data.js';
 import { MapView } from './map.js';
+import { SPOUSE, HOUSE } from '../core/family.js';
 import { sfx } from './audio.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const wan = n => (n / 10).toFixed(1);
@@ -12,7 +13,7 @@ const meter = (l, v, max = 100) => `<div class="meter"><span>${l}</span><div cla
 const STATUS = { war: '交戰', peace: '和平', truce: '停戰', ally: '盟邦', vassal: '藩屬' };
 const STANCE = { garrison: ['駐防', '治安與安定提升'], bandit: ['剿匪', '清除盜匪、治安 +12'], escort: ['護糧', '本城與鄰城糧道無虞'], train: ['練兵', '訓練提升，耗金'] };
 const unitsText = u => Object.entries(u).map(([k, n]) => `${UNITS[k].name} ${wan(n)}`).join('・');
-export const TABS = { chancellor: { cities: '城池', state: '國政', supply: '糧道', diplo: '外交', log: '紀事' }, general: { army: '軍隊', city: '城防', orders: '軍令', diplo: '外交', log: '紀事' } };
+export const TABS = { chancellor: { cities: '城池', state: '國政', supply: '糧道', diplo: '外交', family: '家族', log: '紀事' }, general: { army: '軍隊', city: '城防', orders: '軍令', diplo: '外交', family: '家族', log: '紀事' } };
 
 export class Pane {
   constructor(root, role, app) {
@@ -130,6 +131,13 @@ export class Pane {
         <div class="row">${B({ type: 'gift', nation: n.id }, '朝貢贈禮', { sub: '20 金・關係↑', dis: off || v.gold < 20 })}${B({ type: 'trade', nation: n.id }, n.trade ? '斷絕通商' : '開放通商', { sub: n.trade ? '滿四季後斷，其國大窘' : '關係需達 10', dis: !n.trade && (off || n.rel < 10 || st === 'war') })}${B({ type: 'sow', nation: n.id }, '離間', { sub: '25 金', dis: off || v.gold < 25 })}</div>
         <div class="row">${st === 'war' ? p('peace', '議和', { sub: '20 金' }) : p('war', '宣戰', { sub: ['truce', 'ally'].includes(st) ? '背盟！民心大損' : '' })}${st === 'war' || st === 'ally' ? '' : p('ally', '結盟', { sub: '關係需達 35', dis: n.rel < 35 })}${p('vassal', '勸降稱臣', { sub: `需 90・威望 −10`, dis: v.prestige < 10 })}</div>`}</div></div>`;
     }).join('');
+  }
+  p_family(v) {
+    const F = v.family; if (!F) return '<div class="card"><p class="dim">此存檔沒有家族資料。</p></div>';
+    const me = this.role, c = v.cities[this.city], mineC = c?.owner === 'jing', all = [...F.chancellor.kids, ...F.general.kids], taken = all.find(k => k.city === this.city);
+    const kid = (k, own) => `<div class="kid"><b>${esc(k.name)}</b><span>文 ${'●'.repeat(k.wen)}${'○'.repeat(5 - k.wen)}　武 ${'●'.repeat(k.wu)}${'○'.repeat(5 - k.wu)}</span><span class="dim">${k.adult ? (k.city ? `監管${CITY[k.city].name}（產出 +${k.wen * 4}%、城防 +${k.wu * 5}%）` : '待命') : `年幼，還需 ${8 - k.age} 季`}${k.wed ? '・已聯姻' : ''}</span>${own && k.adult ? `<div class="row">${mineC && k.city !== this.city ? B({ type: 'ward', kid: k.id, city: this.city }, `派往${CITY[this.city].name}`, { dis: !!taken, tip: taken ? `已由${taken.name}監管` : '' }) : ''}${k.city ? B({ type: 'ward', kid: k.id, city: null }, '召回') : ''}</div>` : ''}</div>`;
+    const house = r => { const f = F[r], own = r === me, S = SPOUSE[r]; return `<div class="card"><h4>${HOUSE[r]}<em>${ROLE[r]}${own ? '（你）' : ''}</em></h4>${f.spouse ? `<p>伴侶 <b>${esc(f.spouse.name)}</b>　${S[f.spouse.k].name}<br><span class="dim">${S[f.spouse.k].desc}</span></p>` : own ? `<p class="dim">擇一位伴侶（聘禮 15 金）。伴侶只帶來加成，永不離心。</p><div class="grid2">${Object.entries(S).map(([k, x]) => B({ type: 'marry', v: k }, x.name, { sub: x.desc, dis: v.gold < 15 })).join('')}</div>` : '<p class="dim">尚未成婚。</p>'}${f.kids.length ? f.kids.map(k => kid(k, own)).join('') : f.spouse ? '<p class="dim">尚無子嗣。成婚後每季都有機會添丁，至多三名。</p>' : ''}</div>`; };
+    return `${house(me)}${house(me === 'chancellor' ? 'general' : 'chancellor')}<div class="card seal"><h4>兩家聯姻<em>需雙璽合印</em></h4>${F.union != null ? '<p class="dim">兩家已結為姻親。</p>' : `<p class="dim">兩府各有一名成年子嗣時可提案：猜忌 −20、威望 +3。</p>${B({ type: 'propose', p: { type: 'union', args: {} } }, '提議聯姻', { dis: !F.ready })}`}</div><p class="dim">子嗣出生 8 季後成年，可監管一座我國城池：先在地圖點選城池，再按「派往」。</p>`;
   }
   p_log(v) { let t = null; return `<div class="chron">${[...v.log].reverse().map(l => { const y = l.t !== t ? `<h5>第 ${Math.floor(l.t / 4) + 1} 年 ${'春夏秋冬'[l.t % 4]}</h5>` : ''; t = l.t; return `${y}<p class="${l.kind}">${esc(l.text)}</p>`; }).join('')}</div>`; }
 }
