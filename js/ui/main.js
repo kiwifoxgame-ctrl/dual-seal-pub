@@ -27,7 +27,7 @@ const app = {
   startNet(seat) {
     this.stop(); LS.set('ds_seat', seat); this.mode = 'online'; this.main = seat.role; let first = true; this.seat = seat;
     this.net = new Net(seat, {
-      state: d => { this.views[this.main] = d.view; this.meta = d.meta; if (first) { first = false; this.begin(); } this.refresh(true); }, battle: d => Object.assign(this.views[this.main], d), link: ok => $('#link').classList.toggle('off', !ok),
+      state: d => { this.views[this.main] = d.view; this.meta = d.meta; if (first) { first = false; this.begin(); } this.refresh(true); }, battle: d => Object.assign(this.views[this.main], d), link: (st, n) => { const l = $('#link'); l.className = st === 'ok' ? '' : st; l.dataset.t = st === 'ok' ? '' : (st === 'weak' ? '弱連線模式' : '重新連線中…') + (n ? '（待送 ' + n + '）' : ''); l.title = st === 'ok' ? '連線良好' : st === 'weak' ? '連線不穩，已改用弱連線模式，遊戲照常進行' : '暫時連不上伺服器；下的指令會在恢復後送出'; }, note: m => this.toast(esc(m)),
       lost: () => { this.stop(); menu(); this.toast('席位已失效或房間已關閉', 'bad'); }, voice: s => { $('#voice').classList.toggle('on', s === 'connected'); if (s === 'connected') this.toast('語音已接通'); if (['failed', 'closed', 'disconnected'].includes(s)) this.toast('語音已中斷', 'bad'); }, call: () => confirmBox('對方邀請語音通話，是否接聽？（將使用麥克風）'),
     });
   },
