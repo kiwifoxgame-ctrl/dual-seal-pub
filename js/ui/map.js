@@ -28,14 +28,14 @@ function buildBase() {
   const g = c.getContext('2d'); g.scale(S, S);
   const sea = g.createLinearGradient(0, 0, MAP_W, MAP_H); sea.addColorStop(0, '#a9bcb6'); sea.addColorStop(1, '#8fb0b3'); g.fillStyle = sea; g.fillRect(0, 0, MAP_W, MAP_H);
   g.strokeStyle = 'rgba(60,95,100,.2)'; g.lineWidth = 1;
-  for (let i = 0; i < 420; i++) { const x = R() * MAP_W, y = R() * MAP_H; for (const o of [0, 17]) { g.beginPath(); g.arc(x + o, y, 9, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); } }
+  for (let i = 0; i < 760; i++) { const x = R() * MAP_W, y = R() * MAP_H; for (const o of [0, 17]) { g.beginPath(); g.arc(x + o, y, 9, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); } }
   const blobs = [];
-  for (const k of CITIES) { const isle = k.id === 'bidao'; for (let i = 0; i < (isle ? 3 : 7); i++) { const a = R() * 7, r = isle ? 18 : 55; blobs.push([k.x + Math.cos(a) * r, k.y + Math.sin(a) * r * 0.8, isle ? 34 : 62 + R() * 22]); } }
-  for (const r of ROADS) { if (r.a === 'bidao' || r.b === 'bidao') continue; const a = CITY[r.a], b = CITY[r.b]; for (let t = 0.15; t < 1; t += 0.14) blobs.push([a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 46 + R() * 18]); }
-  for (const a of CITIES) for (const b of CITIES) { const d = Math.hypot(a.x - b.x, a.y - b.y); if (a.id < b.id && d < 345 && a.id !== 'bidao' && b.id !== 'bidao') for (let t = 0.2; t < 0.9; t += 0.2) blobs.push([a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 60 + R() * 14]); } // 補滿內陸，避免破洞
+  for (const k of CITIES) { const isle = k.isle; for (let i = 0; i < (isle ? 3 : 7); i++) { const a = R() * 7, r = isle ? 18 : 55; blobs.push([k.x + Math.cos(a) * r, k.y + Math.sin(a) * r * 0.8, isle ? 34 : 62 + R() * 22]); } }
+  for (const r of ROADS) { if (CITY[r.a].isle || CITY[r.b].isle) continue; const a = CITY[r.a], b = CITY[r.b]; for (let t = 0.15; t < 1; t += 0.14) blobs.push([a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 46 + R() * 18]); }
+  for (const a of CITIES) for (const b of CITIES) { const d = Math.hypot(a.x - b.x, a.y - b.y); if (a.id < b.id && d < 345 && !a.isle && !b.isle) for (let t = 0.2; t < 0.9; t += 0.2) blobs.push([a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 60 + R() * 14]); } // 補滿內陸，避免破洞
   for (const [x, y] of [[40, 60], [60, 250], [40, 480], [60, 700], [90, 900], [250, 960], [160, 20], [330, 10], [560, 10], [900, 0], [1130, 20], [560, 960], [700, 980]]) blobs.push([x, y, 130]);
   for (const [w, col] of [[13, 'rgba(70,105,105,.05)'], [8, 'rgba(60,90,90,.08)'], [3, '#4a5048'], [0, '#e8dcc0']]) { g.fillStyle = col; for (const [x, y, r] of blobs) { g.beginPath(); g.arc(x, y, r + w, 0, 7); g.fill(); } }
-  for (let i = 0; i < 1500; i++) { const b = blobs[Math.floor(R() * blobs.length)], a = R() * 7, d = R() * b[2] * 0.8; g.fillStyle = ['rgba(150,135,95,.06)', 'rgba(110,140,100,.07)', 'rgba(255,250,230,.12)'][i % 3]; g.beginPath(); g.arc(b[0] + Math.cos(a) * d, b[1] + Math.sin(a) * d, 4 + R() * b[2] * 0.2, 0, 7); g.fill(); }
+  for (let i = 0; i < 2400; i++) { const b = blobs[Math.floor(R() * blobs.length)], a = R() * 7, d = R() * b[2] * 0.8; g.fillStyle = ['rgba(150,135,95,.06)', 'rgba(110,140,100,.07)', 'rgba(255,250,230,.12)'][i % 3]; g.beginPath(); g.arc(b[0] + Math.cos(a) * d, b[1] + Math.sin(a) * d, 4 + R() * b[2] * 0.2, 0, 7); g.fill(); }
   for (const k of CITIES) {
     const col = { plain: 'rgba(126,154,92,.30)', desert: 'rgba(204,160,82,.36)', mountain: 'rgba(110,120,110,.20)', water: 'rgba(104,154,150,.26)' }[k.terrain], gr = g.createRadialGradient(k.x, k.y, 10, k.x, k.y, 84);
     gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(k.x, k.y, 84, 0, 7); g.fill();
@@ -56,7 +56,7 @@ function buildBase() {
     if (k.terrain === 'desert') for (let i = 0; i < 7; i++) { const x = k.x + (R() - 0.5) * 130, y = k.y + (R() - 0.5) * 90; g.strokeStyle = 'rgba(150,105,45,.4)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 16, y); g.quadraticCurveTo(x - 2, y - 11, x + 16, y); g.stroke(); }
   }
   for (const r of ROADS) { const a = CITY[r.a], b = CITY[r.b]; g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(r.mx, r.my, b.x, b.y); g.setLineDash(r.water ? [2, 7] : [9, 5]); g.strokeStyle = r.water ? 'rgba(40,85,100,.75)' : 'rgba(92,66,38,.65)'; g.lineWidth = r.water ? 2.6 : 2.2; g.stroke(); }
-  g.setLineDash([]); g.fillStyle = 'rgba(45,70,72,.5)'; g.font = `44px ${KAI}`; g.fillText('滄', 1535, 330); g.fillText('海', 1535, 385);
+  g.setLineDash([]); g.fillStyle = 'rgba(45,70,72,.5)'; g.font = `44px ${KAI}`; g.fillText('滄', 1560, 790); g.fillText('海', 1560, 845);
   return c;
 }
 const ring = (g, x, y, rx, ry) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); };
@@ -143,7 +143,7 @@ export class MapView {
     for (let i = 0; i < Math.round(o.wall || 0); i++) { g.fillStyle = '#5c5140'; g.fillRect(-17 + i * 6, 12.5, 4.4, 2.4); }
     roof(-12, 13); if (c.capital) { box('#efe4c8', -5, -24, 10, 5); roof(-23, 9); } g.restore();
     if (o.siege) { g.strokeStyle = '#b3261e'; g.lineWidth = 2.5; g.setLineDash([4, 4]); g.lineDashOffset = t / 60; ring(g, x, y + 4, 27 * k, 19 * k); g.stroke(); g.setLineDash([]); }
-    const ny = y + 31 * k; g.textAlign = 'center'; g.font = `${c.capital ? 'bold 19px' : '17px'} ${KAI}`; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(245,236,212,.92)'; g.strokeText(c.name, x, ny); g.fillStyle = '#231d15'; g.fillText(c.name, x, ny);
+    const ny = y + 31 * k; g.textAlign = 'center'; g.font = `${c.capital ? 'bold ' : ''}${Math.round((c.capital ? 19 : 17) * (window.DS_FS || 1))}px ${KAI}`; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(245,236,212,.92)'; g.strokeText(c.name, x, ny); g.fillStyle = '#231d15'; g.fillText(c.name, x, ny);
     if (me && o.warm !== undefined) { g.fillStyle = 'rgba(40,32,22,.35)'; g.fillRect(x - 20, ny + 4, 40, 4); g.fillStyle = mood < 30 ? '#b3261e' : mood < 55 ? '#c98b1b' : '#3f7a4d'; g.fillRect(x - 20, ny + 4, 40 * mood / 100, 4); }
     const tags = []; if (v.capital === c.id) tags.push(['都', '#7d1f17']); if (o.occupied) tags.push(['附', '#8a6414']); if (o.bandits) tags.push(['匪', '#5b2b73']); if (o.revolt) tags.push(['亂', '#b3261e']);
     tags.forEach((q, i) => { const tx = x + (i - (tags.length - 1) / 2) * 18; g.fillStyle = q[1]; g.fillRect(tx - 8, ny + 10, 16, 16); g.fillStyle = '#fff'; g.font = `bold 12px ${KAI}`; g.fillText(q[0], tx, ny + 22); });

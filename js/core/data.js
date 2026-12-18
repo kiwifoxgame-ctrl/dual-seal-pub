@@ -1,7 +1,7 @@
 // 靜態資料：勢力、城池、道路、兵種、政令、變法、年號、奏摺
-export const MAP_W = 1600, MAP_H = 1000;
+export const MAP_W = 2160, MAP_H = 1340;
 export const SEASONS = ['春', '夏', '秋', '冬'];
-export const ERAS = ['承璽', '永和', '靖平', '昭明', '天授', '景寧', '大同', '太初', '長慶', '萬安'];
+export const ERAS = ['承璽', '永和', '靖平', '昭明', '天授', '景寧', '大同', '太初', '長慶', '萬安', '同璽', '安瀾', '景曜', '熙載', '歸一'];
 export const ROLE = { chancellor: '相國', general: '大將軍' };
 export const other = r => (r === 'chancellor' ? 'general' : 'chancellor');
 
@@ -13,20 +13,30 @@ export const NATIONS = {
   yan: { name: '巖', full: '巖國', color: '#7a6a55', ruler: '巖王', title: '西方山國', style: 'turtle', aggro: 0.1, prefer: { inf: 5, arc: 4 }, hint: '易守難攻。宜外交勸服、離間。', rel: 0 },
   cang: { name: '滄', full: '滄國', color: '#2e8f86', ruler: '滄海君', title: '東方海國', style: 'trader', aggro: 0.35, prefer: { navy: 5, inf: 3, arc: 2 }, hint: '海上貿易霸主。結盟得利，或攔截海路。', rel: 5 },
   yao: { name: '曜', full: '曜國', color: '#a23b32', ruler: '曜帝', title: '中原強國', style: 'empire', aggro: 0.55, prefer: { inf: 4, cav: 3, arc: 3, siege: 1 }, hint: '全面強大。合縱連橫，莫要單獨硬拼。', rel: -10 },
+  xuan: { name: '玄', full: '玄國', color: '#4a4f6a', ruler: '玄王', title: '東北雪國', style: 'empire', aggro: 0.45, prefer: { inf: 4, cav: 3, arc: 2, siege: 1 }, hint: '重甲鐵騎、城堅糧少。冬季莫攻，斷其南下之路。', rel: -5 },
+  ling: { name: '翎', full: '翎國', color: '#b0562a', ruler: '翎女王', title: '南疆林國', style: 'raider', aggro: 0.5, prefer: { inf: 4, arc: 4, cav: 1 }, hint: '山林險阻、弓弩精良。重恩招撫，勝於深入瘴林。', rel: -5 },
+  xi: { name: '汐', full: '汐國', color: '#3f6fae', ruler: '汐老', title: '東南群島', style: 'trader', aggro: 0.2, prefer: { navy: 6, arc: 2, inf: 2 }, hint: '全是島嶼，非水軍不能至。通商結盟最划算。', rel: 15 },
   man: { name: '獠', full: '獠部', color: '#96702c', ruler: '獠酋', title: '邊陲部族', style: 'raider', aggro: 0.6, prefer: { cav: 3, inf: 4, arc: 2 }, hint: '游擊騷擾。宜招撫，重恩不重威。', rel: -15 },
 };
 
 // id, name, nation, x, y, terrain(plain/mountain/water/desert), pop(千), wall, flags
-const C = (id, name, nation, x, y, terrain, pop, wall, o = {}) => ({ id, name, nation, x, y, terrain, pop, wall, capital: !!o.cap, port: terrain === 'water' || !!o.port });
+const C = (id, name, nation, x, y, terrain, pop, wall, o = {}) => ({ id, name, nation, x, y, terrain, pop, wall, capital: !!o.cap, port: terrain === 'water' || !!o.port, isle: !!o.isle });
 export const CITIES = [
   C('yongning', '雍寧', 'jing', 565, 415, 'plain', 130, 3, { cap: 1 }), C('pinggao', '平皋', 'jing', 450, 335, 'plain', 80, 1), C('qinghe', '青禾', 'jing', 490, 500, 'plain', 100, 1),
   C('yanhui', '雁回關', 'jing', 585, 300, 'mountain', 60, 3), C('jinyang', '津陽', 'jing', 665, 480, 'water', 90, 1),
   C('liaoya', '獠牙寨', 'man', 175, 280, 'mountain', 60, 2, { cap: 1 }), C('heishui', '黑水', 'man', 325, 250, 'plain', 45, 0), C('chisha', '赤沙', 'man', 175, 430, 'desert', 35, 0), C('fengming', '風鳴', 'man', 325, 405, 'plain', 45, 1), C('kuquan', '枯泉', 'man', 245, 165, 'desert', 30, 0),
   C('shuoting', '朔庭', 'shuo', 755, 90, 'plain', 100, 2, { cap: 1 }), C('tiechuan', '鐵川', 'shuo', 560, 170, 'mountain', 60, 1), C('canglang', '蒼狼', 'shuo', 680, 225, 'plain', 65, 1), C('baicao', '白草', 'shuo', 420, 110, 'plain', 50, 0), C('shuangyuan', '霜原', 'shuo', 890, 185, 'plain', 60, 1), C('hanling', '寒嶺', 'shuo', 1035, 120, 'mountain', 45, 2),
   C('yaojing', '曜京', 'yao', 850, 450, 'plain', 180, 4, { cap: 1 }), C('huju', '虎踞關', 'yao', 740, 360, 'mountain', 80, 3), C('chengtian', '承天', 'yao', 965, 385, 'plain', 140, 2), C('liuyun', '留雲', 'yao', 750, 570, 'plain', 110, 1), C('fengyi', '豐邑', 'yao', 935, 555, 'plain', 130, 1), C('luye', '鹿野', 'yao', 855, 305, 'plain', 90, 1),
-  C('cangming', '滄溟', 'cang', 1370, 425, 'water', 130, 3, { cap: 1 }), C('langyu', '琅玉', 'cang', 1210, 270, 'mountain', 75, 2), C('fusang', '扶桑津', 'cang', 1395, 255, 'water', 80, 1), C('bidao', '碧島', 'cang', 1500, 590, 'water', 60, 1), C('linhai', '臨海', 'cang', 1265, 565, 'water', 100, 1), C('wangchao', '望潮', 'cang', 1120, 430, 'plain', 85, 1),
+  C('cangming', '滄溟', 'cang', 1370, 425, 'water', 130, 3, { cap: 1 }), C('langyu', '琅玉', 'cang', 1210, 270, 'mountain', 75, 2), C('fusang', '扶桑津', 'cang', 1395, 255, 'water', 80, 1), C('bidao', '碧島', 'cang', 1500, 590, 'water', 60, 1, { isle: 1 }), C('linhai', '臨海', 'cang', 1265, 565, 'water', 100, 1), C('wangchao', '望潮', 'cang', 1120, 430, 'plain', 85, 1),
   C('landu', '瀾都', 'lan', 960, 785, 'water', 150, 3, { cap: 1 }), C('lianzhu', '蓮渚', 'lan', 800, 700, 'water', 100, 1), C('yunze', '雲澤', 'lan', 1090, 680, 'water', 95, 1), C('jingpu', '荊浦', 'lan', 665, 775, 'plain', 90, 1), C('zhupu', '珠浦', 'lan', 1195, 830, 'water', 80, 1), C('guiling', '桂嶺', 'lan', 820, 880, 'mountain', 60, 2),
   C('tianzhu', '天柱', 'yan', 345, 720, 'mountain', 100, 5, { cap: 1 }), C('jianbi', '劍壁', 'yan', 480, 625, 'mountain', 65, 4), C('yunzhan', '雲棧', 'yan', 285, 575, 'mountain', 55, 3), C('jinsha', '金沙', 'yan', 180, 720, 'desert', 45, 2), C('jingu', '錦谷', 'yan', 505, 770, 'plain', 100, 2), C('shimen', '石門', 'yan', 385, 875, 'mountain', 55, 3),
+  // ── 擴張地圖：東北玄國、南疆翎國、東南汐國（只在「大局」劇本登場）──
+  C('xuanque', '玄闕', 'xuan', 1820, 170, 'plain', 150, 4, { cap: 1 }), C('binghe', '冰河', 'xuan', 1330, 110, 'plain', 55, 1), C('xueling', '雪嶺', 'xuan', 1560, 110, 'mountain', 60, 3), C('heisong', '黑松', 'xuan', 1650, 280, 'mountain', 70, 2),
+  C('dongming', '東溟', 'xuan', 1990, 310, 'water', 80, 1), C('bailuan', '白巒', 'xuan', 2030, 95, 'mountain', 50, 2), C('liuchuan', '柳川', 'xuan', 1800, 420, 'plain', 100, 1),
+  C('lingjing', '翎京', 'ling', 980, 1140, 'plain', 140, 3, { cap: 1 }), C('wuling', '梧嶺', 'ling', 620, 1020, 'mountain', 70, 2), C('xiangyuan', '象原', 'ling', 800, 1070, 'plain', 90, 1), C('chiya', '赤崖', 'ling', 1150, 1010, 'water', 80, 1),
+  C('danxi', '丹溪', 'ling', 1420, 1020, 'water', 70, 1), C('nanming', '南溟', 'ling', 1230, 1240, 'water', 75, 1), C('zhanglin', '瘴林', 'ling', 720, 1250, 'mountain', 55, 2),
+  C('xidu', '汐都', 'xi', 1850, 770, 'water', 120, 3, { cap: 1, isle: 1 }), C('shanhu', '珊瑚嶼', 'xi', 1680, 660, 'water', 70, 1, { isle: 1 }), C('mingyue', '明月嶼', 'xi', 2040, 630, 'water', 60, 1, { isle: 1 }),
+  C('jingwan', '鯨灣', 'xi', 2000, 910, 'water', 80, 1, { isle: 1 }), C('luozhou', '螺洲', 'xi', 1720, 910, 'water', 75, 1, { isle: 1 }), C('tianya', '天涯', 'xi', 1880, 1060, 'water', 50, 2, { isle: 1 }),
 ];
 export const CITY = Object.fromEntries(CITIES.map(c => [c.id, c]));
 // 道路；~ 表示水路（無水軍者渡水戰力大減）
@@ -37,7 +47,10 @@ baicao-tiechuan tiechuan-canglang canglang-shuoting baicao-shuoting shuoting-shu
 huju-luye huju-yaojing luye-chengtian yaojing-chengtian yaojing-liuyun yaojing-fengyi chengtian-fengyi huju-liuyun chengtian-wangchao fengyi-wangchao liuyun~lianzhu fengyi-yunze liuyun-jianbi
 wangchao-langyu wangchao-linhai langyu-fusang langyu-cangming linhai~cangming fusang~cangming cangming~bidao linhai~bidao linhai-yunze bidao~zhupu
 lianzhu~landu lianzhu-jingpu landu~yunze landu~zhupu yunze~zhupu landu-guiling jingpu-guiling jingpu-jingu
-jianbi-yunzhan jianbi-tianzhu jianbi-jingu tianzhu-yunzhan tianzhu-jingu tianzhu-jinsha yunzhan-jinsha tianzhu-shimen jingu-shimen`
+jianbi-yunzhan jianbi-tianzhu jianbi-jingu tianzhu-yunzhan tianzhu-jingu tianzhu-jinsha yunzhan-jinsha tianzhu-shimen jingu-shimen
+hanling-binghe binghe-xueling binghe-langyu xueling-xuanque xueling-heisong heisong-fusang heisong-xuanque heisong-liuchuan xuanque-bailuan xuanque-dongming dongming-liuchuan bailuan-dongming liuchuan~bidao
+guiling-wuling shimen-wuling wuling-xiangyuan xiangyuan-guiling xiangyuan-lingjing lingjing-chiya chiya~zhupu chiya-danxi danxi~zhupu lingjing-nanming nanming-danxi zhanglin-xiangyuan zhanglin-lingjing wuling-zhanglin
+bidao~shanhu shanhu~xidu xidu~mingyue xidu~jingwan xidu~luozhou luozhou~tianya jingwan~tianya shanhu~luozhou liuchuan~mingyue danxi~luozhou nanming~tianya`
   .split(/\s+/).map(s => { const w = s.includes('~'); const [a, b] = s.split(w ? '~' : '-'); return { a, b, water: w }; });
 export const ADJ = {};
 for (const c of CITIES) ADJ[c.id] = [];
@@ -88,6 +101,7 @@ export const GENERALS = ['陸景行', '韓照', '沈破雲', '謝長纓', '顧�
 export const SCENARIOS = {
   tutorial: { name: '教學・初受遺詔', nations: ['jing', 'man'], desc: '10 城、1 個敵國。一步步學會兩個職位與雙璽合印。', limit: 24, time: '約 20 分鐘' },
   short: { name: '短局・三邊之爭', nations: ['jing', 'man', 'shuo'], desc: '16 城、2 個敵國。', limit: 28, time: '約 60–90 分鐘' },
+  grand: { name: '大局・萬里山河', nations: ['jing', 'man', 'shuo', 'yan', 'yao', 'cang', 'lan', 'xuan', 'ling', 'xi'], desc: '10 國 60 城，擴張後的全地圖。', limit: 120, time: '約 5–8 小時，可隨時存檔' },
   standard: { name: '標準・九州歸一', nations: ['jing', 'man', 'shuo', 'yan', 'yao', 'cang', 'lan'], desc: '7 國 40 城，完整戰役。', limit: 80, time: '約 3–5 小時，可隨時存檔' },
 };
 export const DIFFICULTY = { easy: { name: '簡單', foe: 0.75, inc: 1.2 }, normal: { name: '普通', foe: 1, inc: 1 }, hard: { name: '困難', foe: 1.15, inc: 0.95 } };

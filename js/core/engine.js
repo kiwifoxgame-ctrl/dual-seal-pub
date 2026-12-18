@@ -58,7 +58,7 @@ export function newGame({ scenario = 'standard', difficulty = 'normal', timed = 
   for (const n of S.nations) if (n !== ME) s.nations[n] = { id: n, status: 'peace', rel: NATIONS[n].rel, truce: 0, trade: false, tradeDep: 0, embargo: 0, feud: [], style: NATIONS[n].style, fallen: false, warSince: 0, sown: 0 };
   makeArmy(s, ME, 'yongning', { inf: 10, arc: 4, cav: 3 }, { name: '陸景行', skill: 3, train: 1 });
   makeArmy(s, ME, 'yanhui', { inf: 6, arc: 4 }, { name: '秦霜', skill: 2, train: 1 });
-  const foe = D.DIFFICULTY[difficulty].foe * (scenario === 'tutorial' ? 0.9 : 1.15), dens = { man: 0.085, shuo: 0.1, yao: 0.1, lan: 0.075, yan: 0.085, cang: 0.075 };
+  const foe = D.DIFFICULTY[difficulty].foe * (scenario === 'tutorial' ? 0.9 : 1.15), dens = { man: 0.085, shuo: 0.1, yao: 0.1, lan: 0.075, yan: 0.085, cang: 0.075, xuan: 0.095, ling: 0.085, xi: 0.075 };
   for (const n in s.nations) {
     const cs = D.CITIES.filter(c => c.nation === n), T = cs.reduce((a, c) => a + c.pop, 0) * dens[n] * foe;
     const pre = NATIONS[n].prefer, sum = Object.values(pre).reduce((a, b) => a + b, 0);
@@ -105,7 +105,7 @@ export function cityYield(s, c, se = season(s)) {
   const gm = guardYield(s, c.id), cj = gm * (spouseIs(s, 'chijia') ? 1.08 : 1); f *= gm; // 子嗣監管、伴侶持家
   return { food: f, levy: f * Math.min(0.6, 0.32 * tm), tax: c.pop * 0.055 * tm * of * (c.occupied ? 0.5 : 1) * cj, trade: trade * cj, eat };
 }
-export const tradeIncome = (s, n) => (['lan', 'cang'].includes(n) ? 14 : 8) * (s.nations[n].status === 'ally' ? 1.4 : 1);
+export const tradeIncome = (s, n) => (['lan', 'cang', 'xi'].includes(n) ? 14 : 8) * (s.nations[n].status === 'ally' ? 1.4 : 1);
 export function forecast(s) {
   let goldIn = 0, foodIn = 0;
   for (const c of mine(s)) { const y = cityYield(s, c); goldIn += y.tax + y.trade; foodIn += y.levy; }

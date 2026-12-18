@@ -1,0 +1,39 @@
+// 更新公告：每次發佈在 NEWS 最前面加一筆（id 比上一筆大 1）。玩家更新後第一次開主選單會彈出來，主選單的「更新公告」可以再看。
+// 看過的最大 id 存 localStorage 的 ds_news；全新玩家（沒有任何 ds_ 資料）不補看舊公告。
+export const NEWS = [
+  { id: 2, date: '2026-12-18', title: '家族、更大的地圖、更大的字', items: [
+    '家族：相國與大將軍可各自成婚，伴侶帶來加成；子嗣成年後可監管一城，兩家還能聯姻',
+    '新劇本「大局・萬里山河」：地圖向東、向南擴張，新增玄、翎、汐三國，共 10 國 60 城',
+    '介面文字放大；主選單與遊戲內選單可調整字級（標準／大／特大）',
+  ] },
+  { id: 1, date: '2026-12-18', title: '連線更穩，也能區網對戰', items: [
+    '新增「更新公告」：更新後第一次開啟會顯示，主選單可以再看',
+    '弱連線模式：網路不穩時指令會排隊重送，遊戲照常進行',
+    '伺服器重啟後自動續局：同房號、同席位、同進度',
+    '區網對戰：同一個 Wi-Fi 下不經線上伺服器也能連線雙人',
+  ] },
+];
+const KEY = 'ds_news', latest = () => NEWS[0].id;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const read = () => { try { return localStorage.getItem(KEY); } catch { return String(latest()); } };
+const mark = () => { try { localStorage.setItem(KEY, String(latest())); } catch { /* 無痕模式存不了：下次再彈一次無妨 */ } };
+
+/** 還沒看過的公告有幾筆。seen：ds_news 存的值（null = 沒存過，當成都沒看過） */
+export function newsUnseen(seen) { const n = Math.floor(Number(seen)), last = seen !== null && n >= 0 ? n : 0; return NEWS.filter(e => e.id > last).length; }
+
+/** 打開公告（最新的在最上面），同時記成看過 */
+export function showNews() {
+  if (document.querySelector('.modal.news')) return;
+  const fresh = newsUnseen(read()); mark();
+  const d = document.createElement('div'); d.className = 'modal news'; d.style.zIndex = 75;
+  d.innerHTML = `<div class="sheet small" style="max-height:92vh"><h2 style="text-align:center">更新公告</h2><div style="overflow:auto;min-height:0;display:flex;flex-direction:column;gap:14px">${NEWS.map(e => `<section><h3 style="margin:0 0 4px;font-size:18px"><small style="font:13px var(--sans);color:var(--dim);margin-right:8px">${esc(e.date)}</small>${esc(e.title)}${e.id > latest() - fresh ? ' <small style="font:700 12px var(--sans);color:#fff;background:var(--wu);border-radius:3px;padding:1px 6px;vertical-align:middle">新</small>' : ''}</h3><ul style="margin:0;padding-left:1.3em;line-height:1.7">${e.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>`).join('')}</div><button class="slip main">知道了</button></div>`;
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('button')) d.remove(); });
+  document.body.append(d); d.querySelector('button').focus();
+}
+
+/** 開頁時呼叫一次：老玩家有沒看過的公告就彈；全新玩家直接記成看過。quiet（受邀直接進房間）時先不彈，留到下次 */
+export function newsBoot(quiet) {
+  let old = false; try { for (let i = 0; i < localStorage.length; i++) if (/^ds_/.test(localStorage.key(i)) && localStorage.key(i) !== KEY) old = true; } catch { return; }
+  if (read() === null && !old) return mark();
+  if (!quiet && newsUnseen(read()) > 0) showNews();
+}
