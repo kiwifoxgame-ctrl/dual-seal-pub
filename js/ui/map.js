@@ -87,7 +87,7 @@ export class MapView {
   fit(v) {
     const ns = SCENARIOS[v.scenario].nations, l = CITIES.filter(c => ns.includes(c.nation)), p = 75, xs = l.map(c => c.x), ys = l.map(c => c.y);
     const x0 = Math.min(...xs) - p, x1 = Math.max(...xs) + p, y0 = Math.min(...ys) - p, y1 = Math.max(...ys) + p;
-    this.z = Math.max(this.minZ, Math.min(this.w / (x1 - x0), this.h / (y1 - y0), 1.7)); this.x = (x0 + x1) / 2 - this.w / 2 / this.z; this.y = (y0 + y1) / 2 - this.h / 2 / this.z; this.clamp(); this.fitted = true;
+    this.z = Math.max(this.minZ, Math.min(this.w / (x1 - x0), this.h / (y1 - y0), 1.7)); this.x = (x0 + x1) / 2 - this.w / 2 / this.z; this.y = (y0 + y1) / 2 - this.h / 2 / this.z; this.clamp(); this.fitted = true; { const k = CITY[v.capital]; if (k && (k.x < this.x + 60 || k.x > this.x + this.w / this.z - 60 || k.y < this.y + 60 || k.y > this.y + this.h / this.z - 60)) this.focus(v.capital); } // 國都不在畫面內就移過去
   }
   focus(id) { const c = CITY[id]; if (!c || !this.w) return; this.x = c.x - this.w / 2 / this.z; this.y = c.y - this.h / 2 / this.z; this.clamp(); }
   screen(id) { const c = CITY[id]; return [(c.x - this.x) * this.z, (c.y - this.y) * this.z]; }
@@ -143,7 +143,7 @@ export class MapView {
     for (let i = 0; i < Math.round(o.wall || 0); i++) { g.fillStyle = '#5c5140'; g.fillRect(-17 + i * 6, 12.5, 4.4, 2.4); }
     roof(-12, 13); if (c.capital) { box('#efe4c8', -5, -24, 10, 5); roof(-23, 9); } g.restore();
     if (o.siege) { g.strokeStyle = '#b3261e'; g.lineWidth = 2.5; g.setLineDash([4, 4]); g.lineDashOffset = t / 60; ring(g, x, y + 4, 27 * k, 19 * k); g.stroke(); g.setLineDash([]); }
-    const ny = y + 31 * k; g.textAlign = 'center'; g.font = `${c.capital ? 'bold ' : ''}${Math.round((c.capital ? 19 : 17) * (window.DS_FS || 1))}px ${KAI}`; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(245,236,212,.92)'; g.strokeText(c.name, x, ny); g.fillStyle = '#231d15'; g.fillText(c.name, x, ny);
+    const ny = y + 31 * k; g.textAlign = 'center'; g.font = `${c.capital ? 'bold ' : ''}${Math.round(Math.max(c.capital ? 19 : 17, (c.capital ? 14 : 12.5) / this.z) * (window.DS_FS || 1))}px ${KAI}`; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(245,236,212,.92)'; g.strokeText(c.name, x, ny); g.fillStyle = '#231d15'; g.fillText(c.name, x, ny);
     if (me && o.warm !== undefined) { g.fillStyle = 'rgba(40,32,22,.35)'; g.fillRect(x - 20, ny + 4, 40, 4); g.fillStyle = mood < 30 ? '#b3261e' : mood < 55 ? '#c98b1b' : '#3f7a4d'; g.fillRect(x - 20, ny + 4, 40 * mood / 100, 4); }
     const tags = []; if (v.capital === c.id) tags.push(['都', '#7d1f17']); if (o.occupied) tags.push(['附', '#8a6414']); if (o.bandits) tags.push(['匪', '#5b2b73']); if (o.revolt) tags.push(['亂', '#b3261e']);
     tags.forEach((q, i) => { const tx = x + (i - (tags.length - 1) / 2) * 18; g.fillStyle = q[1]; g.fillRect(tx - 8, ny + 10, 16, 16); g.fillStyle = '#fff'; g.font = `bold 12px ${KAI}`; g.fillText(q[0], tx, ny + 22); });

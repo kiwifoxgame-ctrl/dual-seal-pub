@@ -1,5 +1,5 @@
 // 敵國 AI：每國依風格行動。季初擬定計畫（斥候可偵知），結算時執行
-import { NATIONS, ADJ, CITY, CITIES, UNITS, DIFFICULTY } from './data.js';
+import { NATIONS, ADJ, CITY, CITIES, UNITS, DIFFICULTY, homeOf } from './data.js';
 import { total, armyPower, cityDefense, sumUnits, surround } from './combat.js';
 const ME = 'jing';
 const citiesOf = (s, n) => Object.values(s.cities).filter(c => c.owner === n);
@@ -12,7 +12,7 @@ export function planNations(s, h) {
   for (const n in s.nations) {
     const N = s.nations[n]; if (N.status === 'vassal') { for (const a of armies(s, n)) a.order = null; continue; }
     const foes = enemies(s, n).filter(f => f === ME || citiesOf(s, f).length), cs = citiesOf(s, n); if (!cs.length) continue;
-    const front = cs.filter(c => ADJ[c.id].some(e => foes.includes(s.cities[e.to]?.owner))), cap = CITIES.find(c => c.nation === n && c.capital).id;
+    const front = cs.filter(c => ADJ[c.id].some(e => foes.includes(s.cities[e.to]?.owner))), cap = CITIES.find(c => homeOf(s, c.id) === n && c.capital).id;
     for (const a of armies(s, n)) {
       if (a.siegeOf) { if (!foes.includes(s.cities[a.siegeOf]?.owner)) { const t = s.cities[a.siegeOf]; a.siegeOf = null; a.order = null; if (t && !Object.values(s.armies).some(x => x.siegeOf === t.id)) t.siege = null; } continue; }
       a.order = null; if (!foes.length) { if (a.at !== cap && h.rnd() < 0.1) retreatToBorder(s, a, cs, h); continue; }
@@ -48,7 +48,7 @@ export function nationEconomy(s, h) {
     if (have < cap && !N.embargo && N.status !== 'vassal') {
       const add = Math.min(cap - have, Math.max(1, cap * 0.07)), home = cs.filter(c => !c.siege); if (home.length) {
         const list = armies(s, n).filter(a => !a.siegeOf && !s.cities[a.at].siege), a = list.length && (list.length >= cs.length || h.rnd() < 0.75) ? list[Math.floor(h.rnd() * list.length)] : null, pre = NATIONS[n].prefer, sum = Object.values(pre).reduce((x, y) => x + y, 0);
-        const tgt = a || spawn(s, n, (home.find(c => CITY[c.id].capital && CITY[c.id].nation === n) || home[0]).id); for (const k in pre) tgt.units[k] = Math.round(((tgt.units[k] || 0) + add * pre[k] / sum) * 10) / 10; for (const k in tgt.units) if (!UNITS[k]) delete tgt.units[k];
+        const tgt = a || spawn(s, n, (home.find(c => CITY[c.id].capital && homeOf(s, c.id) === n) || home[0]).id); for (const k in pre) tgt.units[k] = Math.round(((tgt.units[k] || 0) + add * pre[k] / sum) * 10) / 10; for (const k in tgt.units) if (!UNITS[k]) delete tgt.units[k];
       }
     }
     if (N.status === 'vassal') { if (s.prestige < 12 && h.rnd() < 0.04) { N.status = 'peace'; N.rel = 0; h.log(`${h.name(n)}見靖國威望已衰，不再稱臣。`, 'both', 'bad'); } continue; }

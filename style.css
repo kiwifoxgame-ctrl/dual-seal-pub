@@ -79,3 +79,17 @@ u.t{text-decoration:none;color:#fff;font-size:calc(11px*var(--fs));padding:1px 4
 
 .fsrow{display:flex;gap:6px;align-items:center;justify-content:center;margin:8px 0}.fsrow .slip{min-width:64px}
 .local #gauge .date b{font-size:20px;white-space:nowrap}
+.lv{font-style:normal;font-size:calc(12px*var(--fs));margin-left:6px;padding:1px 7px;border-radius:9px;color:#fff;background:var(--mid);vertical-align:middle}.lv.ok{background:var(--ok)}.lv.bad{background:var(--bad)}h3 em.dim{font:calc(13px*var(--fs)) var(--sans);font-style:normal}
+
+/* ── 字級適應：容器、徽章跟著 --fs 放大；避免孤字換行 ── */
+.slip,.slip small,h4 em,.kid span{text-wrap:balance}.card p,.help p,.lanbox,.chron p{text-wrap:pretty}
+.sheet{width:min(calc(680px*var(--fs)),100%)}.sheet.small{width:min(calc(374px*var(--fs)),94vw)}.sheet.home{width:min(calc(400px*var(--fs)),100%)}
+.court-in{width:min(calc(922px*var(--fs)),100%)}.silk{width:min(calc(540px*var(--fs)),92vw)}.end-in{width:min(calc(556px*var(--fs)),100%)}
+#guide{width:min(calc(487px*var(--fs)),94vw)}#guide[data-side=right]:not(.mid),#guide[data-side=left]:not(.mid){width:min(calc(400px*var(--fs)),42vw)}
+.nation{grid-template-columns:calc(64px*var(--fs)) 1fr}.nation img{width:100%;height:auto}
+.memo i{font:700 calc(12px*var(--fs))/calc(21px*var(--fs)) var(--kai);width:calc(21px*var(--fs));height:calc(21px*var(--fs))}
+#corner button{min-height:calc(28px*var(--fs))}.b-c{width:min(calc(260px*var(--fs)),30vw)}.b-g{width:min(calc(520px*var(--fs)),60vw)}
+.face img{width:calc(111px*var(--fs));height:calc(148px*var(--fs))}#code{width:calc(140px*var(--fs))}
+@media(min-width:821px){.single .pane{grid-template-columns:minmax(0,1fr) clamp(400px,calc(30vw*var(--fs)),min(calc(490px*var(--fs)),46vw))}.single #panes{grid-template-rows:max(62px,calc(54px*var(--fs))) minmax(0,1fr)}.court-body{grid-template-columns:calc(130px*var(--fs)) minmax(0,1fr) calc(130px*var(--fs))}}
+@media(min-width:1251px){.local #panes{grid-template-columns:minmax(0,1fr) max(158px,calc(138px*var(--fs))) minmax(0,1fr)}}
+@media(max-width:1250px){.local #panes{grid-template-columns:minmax(0,1fr) max(128px,calc(112px*var(--fs))) minmax(0,1fr)}}

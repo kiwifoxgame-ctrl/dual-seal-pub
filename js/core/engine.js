@@ -6,6 +6,7 @@ import { fam, spouseIs, guardian, guardYield, ACTIONS as FAMILY, familySeason, u
 import { planNations, nationEconomy } from './ai.js';
 import { createBattle, stepBattle, battleAct } from './tactics.js';
 
+const homeOf = D.homeOf;
 const { CITY, ADJ, NATIONS, TAX, BUILD, EDICTS, REFORMS, POLICY, UNITS, other, ROLE } = D;
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 export const ME = 'jing';
@@ -29,12 +30,12 @@ export const troops = (s, o = ME) => armiesOf(s, o).reduce((t, a) => t + total(a
 export const population = s => mine(s).reduce((t, c) => t + c.pop, 0);
 export const quotaMax = s => Math.floor((s.quota + (s.mobilized > 0 ? 6 : 0)) / 100 * (population(s) + troops(s)));
 export const friendly = (s, o) => o === ME || ['ally', 'vassal'].includes(s.nations[o]?.status);
-export const capitalOf = n => D.CITIES.find(c => c.nation === n && c.capital).id;
+export const capitalOf = (n, s) => D.CITIES.find(c => homeOf(s, c.id) === n && c.capital).id;
 export function log(s, text, aud = 'both', kind = '') { s.log.push({ t: s.turn, text, aud, kind }); if (s.log.length > 260) s.log.splice(0, 60); }
 const N_ = n => (n === 'man' ? '獠部' : NATIONS[n].name + '國');
 
 // ───────── 建立新局 ─────────
-export function newGame({ scenario = 'standard', difficulty = 'normal', timed = false, seed = Date.now() & 0x7fffffff } = {}) {
+export function newGame({ scenario = 'standard', difficulty = 'normal', timed = false, start = null, seed = Date.now() & 0x7fffffff } = {}) {
   if (!Object.hasOwn(D.SCENARIOS, scenario)) scenario = 'standard';
   if (!Object.hasOwn(D.DIFFICULTY, difficulty)) difficulty = 'normal';
   const S = D.SCENARIOS[scenario];
@@ -46,25 +47,27 @@ export function newGame({ scenario = 'standard', difficulty = 'normal', timed = 
     stats: { battles: 0, wins: 0, captured: 0, vassals: 0, lost: 0, stamps: 0 }, history: [],
   };
   fam(s);
+  if (scenario !== 'tutorial' && typeof start === 'string' && start !== ME && S.nations.includes(start)) { s.swap = start; s.capital = capitalOf(ME, s); const lack = Math.max(0, 460 - D.CITIES.filter(c => c.nation === start).reduce((a, c) => a + c.pop, 0)) * 0.5; s.gold += Math.round(lack); s.food += Math.round(lack); } // 自選國都位置
   for (const d of D.CITIES) {
     if (!S.nations.includes(d.nation)) continue;
-    const p = d.nation === ME;
+    const p = homeOf(s, d.id) === ME;
     s.cities[d.id] = {
-      id: d.id, owner: d.nation, pop: d.pop, pop0: d.pop, wall: d.wall, farm: p ? 1 : 2, water: 0, market: p ? (d.capital ? 2 : 1) : 2, town: 0, crop: 'grain', grain: Math.round(d.pop * 0.35), order: 60,
+      id: d.id, owner: homeOf(s, d.id), pop: d.pop, pop0: d.pop, wall: d.wall, farm: p ? 1 : 2, water: 0, market: p ? (d.capital ? 2 : 1) : 2, town: 0, crop: 'grain', grain: Math.round(d.pop * 0.35), order: 60,
       warm: 62, calm: 60, loyal: 66, occupied: false, pacify: false, bandits: false, revolt: 0, harvest: 1, exempt: 0, calmLock: 0, siege: null, built: 0,
     };
   }
-  s.cities.pinggao.bandits = true; s.cities.pinggao.order = 22;
+  if (!s.swap) { s.cities.pinggao.bandits = true; s.cities.pinggao.order = 22; }
   for (const n of S.nations) if (n !== ME) s.nations[n] = { id: n, status: 'peace', rel: NATIONS[n].rel, truce: 0, trade: false, tradeDep: 0, embargo: 0, feud: [], style: NATIONS[n].style, fallen: false, warSince: 0, sown: 0 };
-  makeArmy(s, ME, 'yongning', { inf: 10, arc: 4, cav: 3 }, { name: '陸景行', skill: 3, train: 1 });
-  makeArmy(s, ME, 'yanhui', { inf: 6, arc: 4 }, { name: '秦霜', skill: 2, train: 1 });
+  const fort = s.swap ? (D.CITIES.find(c => homeOf(s, c.id) === ME && !c.capital && ADJ[c.id].some(e => S.nations.includes(CITY[e.to].nation) && homeOf(s, e.to) !== ME)) || D.CITIES.find(c => homeOf(s, c.id) === ME && !c.capital)).id : 'yanhui';
+  makeArmy(s, ME, s.capital, { inf: 10, arc: 4, cav: 3 }, { name: '陸景行', skill: 3, train: 1 });
+  makeArmy(s, ME, fort, { inf: 6, arc: 4 }, { name: '秦霜', skill: 2, train: 1 });
   const foe = D.DIFFICULTY[difficulty].foe * (scenario === 'tutorial' ? 0.9 : 1.15), dens = { man: 0.085, shuo: 0.1, yao: 0.1, lan: 0.075, yan: 0.085, cang: 0.075, xuan: 0.095, ling: 0.085, xi: 0.075 };
   for (const n in s.nations) {
-    const cs = D.CITIES.filter(c => c.nation === n), T = cs.reduce((a, c) => a + c.pop, 0) * dens[n] * foe;
+    const cs = D.CITIES.filter(c => homeOf(s, c.id) === n), T = cs.reduce((a, c) => a + c.pop, 0) * dens[n] * foe;
     const pre = NATIONS[n].prefer, sum = Object.values(pre).reduce((a, b) => a + b, 0);
     const comp = t => { const u = {}; for (const k in pre) { const v = Math.round(t * pre[k] / sum); if (v) u[k] = v; } return u; };
-    makeArmy(s, n, capitalOf(n), comp(T * 0.4), { skill: 3, train: 1 });
-    const border = cs.filter(c => !c.capital && ADJ[c.id].some(e => CITY[e.to].nation !== n)).slice(0, 3);
+    makeArmy(s, n, capitalOf(n, s), comp(T * 0.4), { skill: 3, train: 1 });
+    const border = cs.filter(c => !c.capital && ADJ[c.id].some(e => homeOf(s, e.to) !== n)).slice(0, 3);
     for (const b of border) makeArmy(s, n, b.id, comp(T * 0.6 / border.length), { train: 1 });
   }
   log(s, '先王崩逝，遺詔曰：「雙璽合印，方為國令。」文璽付相國，武璽付大將軍。');
@@ -169,7 +172,7 @@ function ship(s, a, amount, mode) {
 export const VASSAL_NEED = 90;
 export function vassalScore(s, n) {
   const N = s.nations[n]; if (!N || !alive(s, n)) return 0;
-  const pr = troops(s) / Math.max(5, troops(s, n)), held = Object.values(s.cities).filter(c => c.owner === n).length / D.CITIES.filter(c => c.nation === n).length;
+  const pr = troops(s) / Math.max(5, troops(s, n)), held = Object.values(s.cities).filter(c => c.owner === n).length / D.CITIES.filter(c => homeOf(s, c.id) === n).length;
   let v = s.prestige * 0.45 + Math.min(38, pr * 15) + N.rel * 0.45 + (1 - Math.min(1, held)) * 45 + (N.fallen ? 25 : 0) + Math.min(10, s.gold / 60);
   v += { raider: 12, turtle: 8, trader: 0, rich: -2, cavalry: -8, empire: -20 }[N.style] + (N.embargo ? 8 : 0);
   return Math.round(clamp(v, 0, 120));
@@ -607,7 +610,7 @@ function capture(s, id, armies, comfort) {
   c.wall = Math.max(0, Math.floor(c.wall - 1)); c.revolt = 0; c.bandits = false; c.pacify = false; c.policy = null; c.grain = Math.max(0, c.grain * 0.5); c.crop = 'grain'; c.harvest = Math.min(c.harvest, 0.8);
   s.proposals = s.proposals.filter(p => p.args.city !== id);
   if (by === ME) {
-    const home = K.nation === ME, pl = s.discipline === 'plunder', st = s.discipline === 'strict'; c.occupied = !home;
+    const home = homeOf(s, id) === ME, pl = s.discipline === 'plunder', st = s.discipline === 'strict'; c.occupied = !home;
     if (home) c.loyal = clamp(c.loyal + 10);
     else { c.loyal = 16 + (st ? 8 : pl ? -12 : 0) + (comfort ? 6 : 0); c.calm = 24 + (st ? 8 : pl ? -14 : 0) + (comfort ? 8 : 0); c.warm = 40 - (pl ? 12 : 0); c.order = 35; c.exempt = 0; }
     s.stats.captured++; s.prestige = clamp(s.prestige + (K.capital ? 9 : 2)); s.spoils.push({ id: 'l' + s.nextId++, city: id, gold: Math.round((K.capital ? 70 : 25) * (pl ? 1.6 : 1)), armies: armies.map(a => a.id) });
@@ -622,7 +625,7 @@ function capture(s, id, armies, comfort) {
     if (old === ME) { s.stats.lost++; if (id === s.capital) { s.over = { ending: 'capital' }; log(s, '都城陷落！', 'both', 'bad'); return; } }
     else log(s, `${N_(by)}攻取${N_(old)}之${K.name}。`);
   }
-  if (K.capital && K.nation === old && s.nations[old]) { s.nations[old].fallen = true; for (const x of armiesOf(s, old)) x.morale = clamp(x.morale - 30, 5); log(s, `${N_(old)}都城${K.name}易主！`, 'both', by === ME ? 'good' : ''); }
+  if (K.capital && homeOf(s, id) === old && s.nations[old]) { s.nations[old].fallen = true; for (const x of armiesOf(s, old)) x.morale = clamp(x.morale - 30, 5); log(s, `${N_(old)}都城${K.name}易主！`, 'both', by === ME ? 'good' : ''); }
   if (s.nations[old] && !alive(s, old)) { for (const x of armiesOf(s, old)) delete s.armies[x.id]; for (const k of [...s.nations[old].feud]) feud(s, old, k, false); s.nations[old].trade = false; log(s, `${N_(old)}滅亡。`, 'both', 'war'); }
 }
 
@@ -654,7 +657,7 @@ function people(s) {
       else {
         c.revolt++; c.pop = Math.round(c.pop * 0.97);
         if (c.revolt > 3 && c.id !== s.capital && !guard) {
-          const ok = o => s.nations[o] && s.nations[o].status !== 'vassal', to = [...ADJ[c.id].map(e => s.cities[e.to]?.owner), CITY[c.id].nation].find(o => o && ok(o));
+          const ok = o => s.nations[o] && s.nations[o].status !== 'vassal', to = [...ADJ[c.id].map(e => s.cities[e.to]?.owner), homeOf(s, c.id)].find(o => o && ok(o));
           if (to) { c.owner = to; c.revolt = 0; c.occupied = false; c.siege = null; s.stats.lost++; s.proposals = s.proposals.filter(p => p.args.city !== c.id); log(s, `${n}亂民開城，投奔${N_(to)}！`, 'both', 'bad'); continue; }
         }
       }

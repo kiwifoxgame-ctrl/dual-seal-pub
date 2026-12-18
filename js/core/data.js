@@ -56,6 +56,15 @@ export const ADJ = {};
 for (const c of CITIES) ADJ[c.id] = [];
 for (const r of ROADS) { ADJ[r.a].push({ to: r.b, water: r.water }); ADJ[r.b].push({ to: r.a, water: r.water }); }
 
+// 國都位置：玩家可改從別國的疆域起家（s.swap = 該國）。靖國與該國互換領土，其餘不變
+export const homeOf = (s, id) => { const n = CITY[id].nation, w = s?.swap; return !w ? n : n === 'jing' ? w : n === w ? 'jing' : n; };
+// 各起始位置的概況：城數、人口、接壤國數。難度 = 人口（百千）− 接壤國數：接壤少、人口多就好打。
+// 以 AI 對 AI 模擬校對過（標準局普通難度 8 局勝場：瀾 8、曜 7、滄 6、巖 4、靖 3、獠 1、朔 1）
+export function startSpots(scenario) {
+  const ns = SCENARIOS[scenario]?.nations || []; if (scenario === 'tutorial') return {};
+  return Object.fromEntries(ns.map(n => { const cs = CITIES.filter(c => c.nation === n), nb = new Set(); for (const c of cs) for (const e of ADJ[c.id]) { const m = CITY[e.to].nation; if (m !== n && ns.includes(m)) nb.add(m); }
+    return [n, { id: n, capital: cs.find(c => c.capital).name, cities: cs.length, pop: cs.reduce((a, c) => a + c.pop, 0), borders: nb.size, level: (v => (v >= 2 ? '簡單' : v >= 0 ? '普通' : '困難'))(cs.reduce((a, c) => a + c.pop, 0) / 100 - nb.size) }]; }));
+}
 export const TERRAIN = {
   plain: { name: '平原', food: 1.15, def: 1 }, mountain: { name: '山地', food: 0.75, def: 1.3 },
   water: { name: '水域', food: 1.0, def: 1.1 }, desert: { name: '沙漠', food: 0.5, def: 1.05 },

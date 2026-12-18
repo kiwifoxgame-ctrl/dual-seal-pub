@@ -1,5 +1,5 @@
 // 主程式：選單、三種模式（同屏／單人／連線）、畫面循環
-import { SCENARIOS, DIFFICULTY, PERSONA, ENDINGS, ROLE, CITY } from '../core/data.js';
+import { SCENARIOS, DIFFICULTY, PERSONA, ENDINGS, ROLE, CITY, startSpots, NATIONS as NAT_ } from '../core/data.js';
 import { GameHost } from '../core/host.js';
 import { Pane, esc } from './pane.js';
 import { courtHTML, gaugeHTML } from './court.js';
@@ -37,7 +37,7 @@ const app = {
   },
   begin() {
     this.playing = true; this.seen = {}; $('#menu').hidden = true; $('#game').hidden = false; $('#game').className = this.mode === 'local' ? 'local' : 'single'; $('#voice').hidden = $('#link').hidden = this.mode !== 'online'; $('#panes').innerHTML = '<section id="pL"></section><div id="gauge"></div><section id="pR"></section>';
-    this.panes = {}; for (const r of this.mode === 'local' ? ['chancellor', 'general'] : [this.main]) this.panes[r] = new Pane($(r === 'chancellor' ? '#pL' : '#pR'), r, this); $('#battle').innerHTML = ''; this.bui = new BattleUI($('#battle'), this); this.phase = null;
+    this.panes = {}; for (const r of this.mode === 'local' ? ['chancellor', 'general'] : [this.main]) this.panes[r] = new Pane($(r === 'chancellor' ? '#pL' : '#pR'), r, this); $('#battle').innerHTML = ''; { const cap = this.host?.s.capital || this.views[this.main]?.capital; if (cap) for (const r in this.panes) this.panes[r].city = cap; } this.bui = new BattleUI($('#battle'), this); this.phase = null;
   },
   stop() { clearInterval(this.timer); clearInterval(this.ck); this.net?.close(); this.net = this.host = null; this.playing = false; this.views = {}; this.meta = null; this.tut?.end(); this.court(false); cursors.clear(); $('#ending').hidden = true; $('#battle').hidden = true; $('#pausebox').hidden = true; setMood('calm'); },
   // ── 更新 ──
@@ -72,11 +72,13 @@ const MEMO_ = Object.fromEntries(Object.entries(MEMO).map(([k, m]) => [k, m.text
 // ── 選單 ──
 const radio = (k, o, f = x => [x.name, x.desc]) => `<div class="pick">${Object.entries(o).map(([i, x]) => { const [n, d] = f(x); return `<button class="slip ${pref[k] === i ? 'on' : ''}" data-p="${k}" data-v="${i}">${n}${d ? `<small>${d}</small>` : ''}</button>`; }).join('')}</div>`;
 const facePick = r => `<div class="face"><img src="${app.face(r)}" alt=""><button class="slip" data-face="${r}">更換${ROLE[r]}</button></div>`;
+// 國都位置：從劇本內任一國的疆域起家；接壤國越少越好守
+const spotPick = () => { const S = startSpots(pref.scenario); if (!S[pref.start]) pref.start = 'jing'; return `<h3>國都位置<em class="dim">　與該地原主互換疆域。接壤國少、人口多的位置較容易</em></h3>${radio('start', S, x => [`${x.capital}<i class="lv ${x.level === '簡單' ? 'ok' : x.level === '困難' ? 'bad' : 'mid'}">${x.level}</i>`, `${x.id === 'jing' ? '原本的靖國' : NAT_[x.id].title + '舊地'}・${x.cities} 城・人口 ${(x.pop / 10).toFixed(0)} 萬・接壤 ${x.borders} 國`])}`; };
 let page = 'home', rooms = [], lan = [], down = false;
 const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname), invite = () => `${LOCAL && lan[0] ? lan[0] : location.origin}${location.pathname}?room=${app.meta.code}`;
 function menu(p = 'home') {
   page = p; $('#menu').hidden = false; $('#game').hidden = true; const auto = LS.get('ds_auto'), seat = LS.get('ds_seat'), ends = LS.get('ds_ends') || [], back = '<button class="slip" data-m="home">返回</button>';
-  const setup = `<h3>劇本</h3>${radio('scenario', { short: SCENARIOS.short, standard: SCENARIOS.standard, grand: SCENARIOS.grand }, x => [x.name, `${x.desc}${x.time}`])}<h3>難度</h3>${radio('difficulty', DIFFICULTY)}<div class="pick"><button class="slip ${pref.timed ? 'on' : ''}" data-p="timed" data-v="${!pref.timed}">天命時限<small>${SCENARIOS[pref.scenario].limit} 季內未能一統即敗</small></button><button class="slip ${pref.clock ? 'on' : ''}" data-p="clock" data-v="${!pref.clock}">朝議倒數<small>90 息，逾時只提醒</small></button></div>`;
+  const setup = `<h3>劇本</h3>${radio('scenario', { short: SCENARIOS.short, standard: SCENARIOS.standard, grand: SCENARIOS.grand }, x => [x.name, `${x.desc}${x.time}`])}${spotPick()}<h3>難度</h3>${radio('difficulty', DIFFICULTY)}<div class="pick"><button class="slip ${pref.timed ? 'on' : ''}" data-p="timed" data-v="${!pref.timed}">天命時限<small>${SCENARIOS[pref.scenario].limit} 季內未能一統即敗</small></button><button class="slip ${pref.clock ? 'on' : ''}" data-p="clock" data-v="${!pref.clock}">朝議倒數<small>90 息，逾時只提醒</small></button></div>`;
   const P = {
     home: () => `<div class="home"><h1><span class="seal-l">雙</span><span class="seal-r">璽</span><em>共治天下</em></h1><p class="tag">雙璽合印，方為國令</p><div class="list">${auto ? `<button class="slip main" data-m="resume">繼續<small>${esc(auto.label)}</small></button>` : ''}${seat ? `<button class="slip" data-m="rejoin">重返線上房間<small>${esc(seat.code)}・${ROLE[seat.role]}</small></button>` : ''}<button class="slip" data-m="tutorial">教學<small>約 20 分鐘，先練相國、再練將軍</small></button><button class="slip" data-m="local">同屏雙人<small>左右分區，滑鼠／鍵盤／雙手把</small></button><button class="slip" data-m="solo">單人<small>AI 擔任另一位重臣</small></button><button class="slip" data-m="online">連線雙人<small>房號邀請好友，或自動配對</small></button><button class="slip" data-m="saves">存檔</button><button class="slip" data-m="help">玩法與操作</button><button class="slip" data-m="news">更新公告</button></div>${fsPick()}<p class="ends">結局蒐集 ${['sheng', 'wu', 'fu', 'ba'].map(k => `<span class="${ends.includes(k) ? 'on' : ''}">${ends.includes(k) ? ENDINGS[k].name : '？？？'}</span>`).join('')}</p></div>`,
     local: () => `<h2>同屏雙人</h2><div class="faces">${facePick('chancellor')}${facePick('general')}</div>${setup}<div class="row"><button class="slip main" data-m="go-local">登殿</button>${back}</div>`,
@@ -87,7 +89,7 @@ function menu(p = 'home') {
   };
   $('#menu').innerHTML = `<div class="sheet ${p}">${(P[p] || P.home)()}</div>`;
 }
-const opts = () => ({ scenario: pref.scenario, difficulty: pref.difficulty, timed: pref.timed });
+const opts = () => ({ scenario: pref.scenario, difficulty: pref.difficulty, timed: pref.timed, start: pref.start });
 async function enter(r) { if (r.error) return app.toast(esc(r.error), 'bad'); history.replaceState(null, '', location.pathname); app.startNet(r); }
 const loadPack = s => { if (!s?.state?.cities) return app.toast('存檔無法讀取', 'bad'); app.startLocal({ state: s.state, ai: s.ai, role: s.role, mode: s.mode }); };
 const ACT = {
