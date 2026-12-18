@@ -1,0 +1,111 @@
+// 主程式：選單、三種模式（同屏／單人／連線）、畫面循環
+import { SCENARIOS, DIFFICULTY, PERSONA, ENDINGS, ROLE, CITY } from '../core/data.js';
+import { GameHost } from '../core/host.js';
+import { Pane, esc } from './pane.js';
+import { courtHTML, gaugeHTML } from './court.js';
+import { BattleUI } from './battle.js';
+import { Cursors } from './input.js';
+import { Net, api } from './net.js';
+import { Tutorial } from './tutorial.js';
+import { initAudio, setMood, setVol, sfx, vol } from './audio.js';
+const $ = s => document.querySelector(s), LS = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
+const pref = { faces: { chancellor: 'f', general: 'm' }, scenario: 'short', difficulty: 'normal', timed: false, role: 'chancellor', persona: 'loyal', clock: true, ...LS.get('ds_pref') };
+const savePref = () => LS.set('ds_pref', pref);
+
+const app = {
+  mode: null, host: null, net: null, views: {}, panes: {}, main: 'chancellor', playing: false, tut: null, clock: 0, meta: null, seen: {},
+  can(r) { return this.playing && (this.mode === 'local' || r === this.main); },
+  face(r) { return `art/${r}_${pref.faces[r]}.jpg`; },
+  async send(role, a) {
+    if (!this.can(role)) return; const e = this.net ? (await this.net.act(a)).error : this.host.act(role, a);
+    if (e) { this.toast(esc(e), 'bad'); sfx('bad'); } else { if (a.type === 'stamp') sfx('stamp'); else if (['build', 'recruit', 'gift', 'trade', 'fortify'].includes(a.type)) sfx('coin'); else if (a.type === 'memo') sfx('memo'); }
+  },
+  // ── 開局 ──
+  startLocal({ state, opts, ai = {}, role, mode, tut }) {
+    this.stop(); try { this.host = new GameHost({ state, opts, ai }); } catch (e) { console.error(e); this.toast('存檔無法讀取', 'bad'); return; } this.mode = mode; this.main = role || 'chancellor'; this.begin(); this.host.listeners.push(() => this.refresh()); this.refresh(); this.timer = setInterval(() => { if (this.host.s.battle && !this.pause) { this.host.tick(0.1); if (this.host.s.battle) { const b = this.host.view(this.main); Object.assign(this.views[this.main], { battle: b.battle, gold: b.gold, food: b.food, prestige: b.prestige }); } } }, 100); if (tut) this.tut = new Tutorial(this);
+  },
+  startNet(seat) {
+    this.stop(); LS.set('ds_seat', seat); this.mode = 'online'; this.main = seat.role; let first = true; this.seat = seat;
+    this.net = new Net(seat, {
+      state: d => { this.views[this.main] = d.view; this.meta = d.meta; if (first) { first = false; this.begin(); } this.refresh(true); }, battle: d => Object.assign(this.views[this.main], d), link: ok => $('#link').classList.toggle('off', !ok),
+      lost: () => { this.stop(); menu(); this.toast('席位已失效或房間已關閉', 'bad'); }, voice: s => { $('#voice').classList.toggle('on', s === 'connected'); if (s === 'connected') this.toast('語音已接通'); if (['failed', 'closed', 'disconnected'].includes(s)) this.toast('語音已中斷', 'bad'); }, call: () => confirmBox('對方邀請語音通話，是否接聽？（將使用麥克風）'),
+    });
+  },
+  begin() {
+    this.playing = true; this.seen = {}; $('#menu').hidden = true; $('#game').hidden = false; $('#game').className = this.mode === 'local' ? 'local' : 'single'; $('#voice').hidden = $('#link').hidden = this.mode !== 'online'; $('#panes').innerHTML = '<section id="pL"></section><div id="gauge"></div><section id="pR"></section>';
+    this.panes = {}; for (const r of this.mode === 'local' ? ['chancellor', 'general'] : [this.main]) this.panes[r] = new Pane($(r === 'chancellor' ? '#pL' : '#pR'), r, this); $('#battle').innerHTML = ''; this.bui = new BattleUI($('#battle'), this); this.phase = null;
+  },
+  stop() { clearInterval(this.timer); clearInterval(this.ck); this.net?.close(); this.net = this.host = null; this.playing = false; this.views = {}; this.meta = null; this.tut?.end(); this.court(false); cursors.clear(); $('#ending').hidden = true; $('#battle').hidden = true; $('#pausebox').hidden = true; setMood('calm'); },
+  // ── 更新 ──
+  refresh() {
+    if (!this.playing) return; if (this.host) for (const r of this.mode === 'local' ? ['chancellor', 'general'] : [this.main]) this.views[r] = this.host.view(r); const v = this.views[this.main];
+    for (const r in this.panes) this.panes[r].render(); const g = $('#gauge'), h = gaugeHTML(this) + (this.mode === 'local' ? '<button class="slip" data-ui=\'{"court":1}\'>朝堂</button>' : ''); if (g._h !== h) { g.innerHTML = h; g._h = h; } this.waitBar();
+    const key = v.turn + v.phase; if (this.phase !== key) { const was = this.phase; this.phase = key; if (v.phase === 'council') { this.court(true); this.startClock(); this.autosave(); } else if (v.phase === 'seal') this.court(true); else this.court(false); if (was) setMood(v.phase === 'battle' ? 'battle' : 'calm'); if (v.phase === 'battle') { setMood('battle'); sfx('war'); this.bui = new BattleUI(($('#battle').replaceWith(Object.assign(document.createElement('div'), { id: 'battle' })), $('#battle')), this); } }
+    $('#battle').hidden = !v.battle; if (!$('#court').hidden) this.drawCourt();
+    if (v.lastSeal && v.lastSeal.n !== this.seen.seal) { if (this.seen.seal !== undefined || v.lastSeal.n === 1) this.sealFX(v.lastSeal); this.seen.seal = v.lastSeal.n; } else this.seen.seal ??= 0;
+    if (v.battleReport && v.battleReport.n !== this.seen.br) { if (this.seen.br !== undefined || v.battleReport.n === 1) { const r = v.battleReport, won = r.me === 'att' ? r.result === 'win' : r.result === 'repelled'; this.toast(`<b>${CITY[r.city].name}之戰・${won ? '勝' : r.result === 'hold' ? '相持' : '敗'}</b><br>我損 ${r.us} 萬，${r.foe}軍損 ${r.th} 萬`, won ? 'good' : r.result === 'hold' ? '' : 'bad'); sfx(won ? 'good' : 'bad'); } this.seen.br = v.battleReport.n; } else this.seen.br ??= 0;
+    const m = v.memos.at(-1); if (m && m.id !== this.seen.memo) { if (this.seen.memo !== undefined && m.by !== this.main && this.mode !== 'local') { this.toast(`<b>${ROLE[m.by]}奏摺</b><br>${memoText(m)}`, 'zou'); sfx('memo'); } this.seen.memo = m.id; } else this.seen.memo ??= null;
+    this.tut?.check(); if (v.over) this.ending(v);
+  },
+  waitBar() { const b = $('#wait'); if (this.mode !== 'online' || !this.meta) { b.hidden = true; return; } const o = this.main === 'general' ? 'chancellor' : 'general', s = this.meta.seats[o]; b.hidden = s.online; const h = `<b>${s.taken ? `${ROLE[o]}已離線` : `等候${ROLE[o]}入朝`}</b>　房號 <code>${esc(this.meta.code)}</code> <button class="slip" data-m="copy">複製邀請連結</button>${s.ai ? `<span>AI（${PERSONA[s.ai].name}）暫代中</span>` : Object.entries(PERSONA).map(([k, p]) => `<button class="slip" data-m="ai" data-v="${k}">由${p.name} AI 暫代</button>`).join('')}`; if (b._h !== h) { b.innerHTML = h; b._h = h; } },
+  startClock() { clearInterval(this.ck); this.clock = pref.clock ? 90 : 0; this.ck = setInterval(() => { if (this.clock > 0 && !this.pause) { this.clock--; const c = $('#court .clock b'); if (c) c.textContent = this.clock; if (!this.clock && this.views[this.main]?.phase === 'council') this.toast('朝議時限已到，請盡速議定'); } }, 1000); },
+  court(on = $('#court').hidden) { const c = $('#court'); if (!this.playing) on = false; if (c.hidden === !on) return; c.hidden = !on; $('#guide').classList.toggle('mid', on); if (on) this.drawCourt(); },
+  drawCourt() { const c = $('#court'), h = courtHTML(this); if (c._h === h) return; const s = c.querySelector('main')?.scrollTop || 0; c.innerHTML = h; c._h = h; const m = c.querySelector('main'); if (m) m.scrollTop = s; },
+  escape() { if (!$('#pausebox').hidden) return pauseMenu(false); for (const r in this.panes) { const p = this.panes[r]; if (!p.q('.memo').hidden || p.ui.arrow) { p.toggleMemo(false); p.ui = {}; p.render(); return; } } if (!$('#court').hidden) this.court(false); else pauseMenu(true); },
+  toast(h, k = '') { const t = document.createElement('div'); t.className = 'toast ' + k; t.innerHTML = h; $('#toasts').append(t); setTimeout(() => t.classList.add('out'), 3600); setTimeout(() => t.remove(), 4200); while ($('#toasts').children.length > 5) $('#toasts').firstChild.remove(); },
+  sealFX(l) { const d = document.createElement('div'); d.className = 'sealfx ' + (l.forced ? 'forced' : ''); d.innerHTML = `<div class="silk"><h2>${esc(l.name)}</h2><p>${l.forced ? '一璽獨斷' : '雙璽合印，方為國令'}</p><span class="big chancellor">文</span><span class="big general">武</span></div>`; document.body.append(d); setTimeout(() => sfx('stamp'), 380); if (!l.forced) setTimeout(() => sfx('stamp'), 820); setTimeout(() => d.remove(), 2600); },
+  autosave() { if (!this.host || this.host.s.over) return; LS.set('ds_auto', this.pack()); },
+  pack() { const v = this.views[this.main]; return { at: Date.now(), mode: this.mode, role: this.main, ai: this.host.ai, label: `${SCENARIOS[v.scenario].name}・${v.date}・${this.mode === 'local' ? '同屏雙人' : '單人・' + ROLE[this.main]}`, state: this.host.s }; },
+  ending(v) {
+    const e = $('#ending'); if (!e.hidden) return; e.hidden = false; $('#toasts').innerHTML = ''; this.court(false); const E = ENDINGS[v.over.ending], s = v.stats, a = v.autoCount, h = v.history; setMood('calm'); sfx(E.fail ? 'bad' : 'good'); if (!this.net) localStorage.removeItem('ds_auto'); if (!E.fail) { const u = LS.get('ds_ends') || []; if (!u.includes(v.over.ending)) LS.set('ds_ends', [...u, v.over.ending]); }
+    e.style.backgroundImage = `url(art/${E.art}.jpg)`; e.innerHTML = `<div class="end-in ${E.fail ? 'fail' : ''}"><small>${E.fail ? '國祚終' : '天下一統'}・歷時 ${v.turn + 1} 季</small><h1>${E.name}</h1><p>${E.text}</p><table><tr><td>最終民心</td><td>${Math.round(v.morale)}%</td><td>君臣猜忌</td><td>${v.suspicion}</td></tr><tr><td>歷戰／獲勝</td><td>${s.battles}／${s.wins}</td><td>攻取城池</td><td>${s.captured}</td></tr><tr><td>臣服之國</td><td>${s.vassals}</td><td>雙璽合印</td><td>${s.stamps} 次</td></tr><tr><td>相國專斷</td><td>${a.chancellor} 次</td><td>將軍專斷</td><td>${a.general} 次</td></tr><tr><td>民心最低</td><td>${Math.min(...h.map(x => x.morale), Math.round(v.morale))}%</td><td>兵力最盛</td><td>${(Math.max(...h.map(x => x.troops), 0) / 10).toFixed(1)} 萬</td></tr></table><button class="slip main" data-m="quit">回到主選單</button></div>`;
+  },
+};
+const memoText = m => { const k = { need_food: '此處糧盡，速運糧草！' }; return esc(m.text || k[m.key] || MEMO_[m.key] || '地圖標記') + (m.city ? `（${CITY[m.city].name}${m.to ? ' → ' + CITY[m.to].name : ''}）` : ''); };
+import { MEMO } from '../core/data.js';
+const MEMO_ = Object.fromEntries(Object.entries(MEMO).map(([k, m]) => [k, m.text]));
+
+// ── 選單 ──
+const radio = (k, o, f = x => [x.name, x.desc]) => `<div class="pick">${Object.entries(o).map(([i, x]) => { const [n, d] = f(x); return `<button class="slip ${pref[k] === i ? 'on' : ''}" data-p="${k}" data-v="${i}">${n}${d ? `<small>${d}</small>` : ''}</button>`; }).join('')}</div>`;
+const facePick = r => `<div class="face"><img src="${app.face(r)}" alt=""><button class="slip" data-face="${r}">更換${ROLE[r]}</button></div>`;
+let page = 'home', rooms = [], lan = [];
+function menu(p = 'home') {
+  page = p; $('#menu').hidden = false; $('#game').hidden = true; const auto = LS.get('ds_auto'), seat = LS.get('ds_seat'), ends = LS.get('ds_ends') || [], back = '<button class="slip" data-m="home">返回</button>';
+  const setup = `<h3>劇本</h3>${radio('scenario', { short: SCENARIOS.short, standard: SCENARIOS.standard }, x => [x.name, `${x.desc}${x.time}`])}<h3>難度</h3>${radio('difficulty', DIFFICULTY)}<div class="pick"><button class="slip ${pref.timed ? 'on' : ''}" data-p="timed" data-v="${!pref.timed}">天命時限<small>${SCENARIOS[pref.scenario].limit} 季內未能一統即敗</small></button><button class="slip ${pref.clock ? 'on' : ''}" data-p="clock" data-v="${!pref.clock}">朝議倒數<small>90 息，逾時只提醒</small></button></div>`;
+  const P = {
+    home: () => `<div class="home"><h1><span class="seal-l">雙</span><span class="seal-r">璽</span><em>共治天下</em></h1><p class="tag">雙璽合印，方為國令</p><div class="list">${auto ? `<button class="slip main" data-m="resume">繼續<small>${esc(auto.label)}</small></button>` : ''}${seat ? `<button class="slip" data-m="rejoin">重返線上房間<small>${esc(seat.code)}・${ROLE[seat.role]}</small></button>` : ''}<button class="slip" data-m="tutorial">教學<small>約 20 分鐘，先練相國、再練將軍</small></button><button class="slip" data-m="local">同屏雙人<small>左右分區，滑鼠／鍵盤／雙手把</small></button><button class="slip" data-m="solo">單人<small>AI 擔任另一位重臣</small></button><button class="slip" data-m="online">連線雙人<small>房號邀請好友，或自動配對</small></button><button class="slip" data-m="saves">存檔</button><button class="slip" data-m="help">玩法與操作</button></div><p class="ends">結局蒐集 ${['sheng', 'wu', 'fu', 'ba'].map(k => `<span class="${ends.includes(k) ? 'on' : ''}">${ends.includes(k) ? ENDINGS[k].name : '？？？'}</span>`).join('')}</p></div>`,
+    local: () => `<h2>同屏雙人</h2><div class="faces">${facePick('chancellor')}${facePick('general')}</div>${setup}<div class="row"><button class="slip main" data-m="go-local">登殿</button>${back}</div>`,
+    solo: () => `<h2>單人</h2><h3>你的職位</h3>${radio('role', { chancellor: { name: '相國', desc: '錢糧、民政、法令、糧道' }, general: { name: '大將軍', desc: '徵兵、征伐、佈防、親征' } })}<h3>AI 搭檔</h3>${radio('persona', PERSONA)}<div class="faces">${facePick('chancellor')}${facePick('general')}</div>${setup}<div class="row"><button class="slip main" data-m="go-solo">登殿</button>${back}</div>`,
+    online: () => `<h2>連線雙人</h2><h3>加入房間</h3><div class="row"><input id="code" maxlength="5" placeholder="輸入五碼房號" autocomplete="off"><button class="slip main" data-m="join">入朝</button><button class="slip" data-m="quick">自動配對</button></div>${rooms.length ? `<h3>公開房間</h3><div class="pick">${rooms.map(r => `<button class="slip" data-m="joinroom" data-v="${esc(r.code)}">${esc(r.code)}<small>${SCENARIOS[r.scenario].name}・第 ${r.turn + 1} 季・缺${r.free.map(f => ROLE[f]).join('、')}</small></button>`).join('')}</div>` : ''}<h3>開設房間：你的職位</h3>${radio('role', { chancellor: { name: '相國' }, general: { name: '大將軍' } })}${setup}<div class="row"><button class="slip main" data-m="create">開設（憑房號加入）</button><button class="slip" data-m="createpub">開設公開房間</button><label class="slip file">以連線存檔開設<input type="file" accept=".seal" data-f="net" hidden></label>${back}</div>${lan.length ? `<p class="dim">同一區域網路的好友可開：${lan.map(esc).join('、')}</p>` : ''}`,
+    saves: () => `<h2>存檔</h2><div class="pick">${[1, 2, 3].map(i => { const s = LS.get('ds_save' + i); return `<button class="slip" data-m="load" data-v="${i}" ${s ? '' : 'disabled'}>存檔 ${i}<small>${s ? `${esc(s.label)}<br>${new Date(s.at).toLocaleString('zh-TW')}` : '空'}</small></button>`; }).join('')}</div><div class="row"><label class="slip file">從檔案讀取<input type="file" accept=".json" data-f="local" hidden></label>${back}</div>`,
+    help: () => `<h2>玩法與操作</h2><div class="help"><p><b>目標</b>：占領各國都城或使其稱臣，且全國民心達 60%。都城陷落、民心歸零、猜忌滿百即敗。</p><p><b>分工</b>：相國看得到各城民心、糧倉、治安，看不到敵軍；將軍看得到敵情，看不到後方細節。用「奏摺」互通消息。</p><p><b>雙璽</b>：宣戰、議和、結盟、勸降、遷都、總動員、變法、處置新城與降將，都要兩人蓋印。每個年號（8 季）各有 2 次專斷權，每次猜忌 +15。</p><p><b>季節</b>：春季徵兵折損秋收；秋季收成最多，宜出兵；冬季行軍凍傷減員。</p><p><b>滑鼠</b>：點城池或軍旗選取，拖曳移動地圖，滾輪縮放，右鍵讓所選軍隊進軍。</p><p><b>鍵盤</b>：WASD 移動游標、F 點擊、Q／E 捲動、C 朝堂、M 奏摺、Esc 返回。同屏時鍵盤游標屬於相國，滑鼠可給將軍用。</p><p><b>手把</b>：左搖桿游標、A 點擊、B 返回、X 奏摺、Y 朝堂、LB／RB 切分頁、右搖桿捲動或移動地圖、Start 完成。兩支手把時，第一支是相國，第二支是將軍；只有一支時屬於將軍。</p><p><b>親征</b>：點選或框選部隊，再點地面或敵軍。步克騎、騎克弓、弓克步。攻城須先破城門，攻城器械最快。</p></div>${back}`,
+  };
+  $('#menu').innerHTML = `<div class="sheet ${p}">${(P[p] || P.home)()}</div>`;
+}
+const opts = () => ({ scenario: pref.scenario, difficulty: pref.difficulty, timed: pref.timed });
+async function enter(r) { if (r.error) return app.toast(esc(r.error), 'bad'); history.replaceState(null, '', location.pathname); app.startNet(r); }
+const loadPack = s => { if (!s?.state?.cities) return app.toast('存檔無法讀取', 'bad'); app.startLocal({ state: s.state, ai: s.ai, role: s.role, mode: s.mode }); };
+const ACT = {
+  home: () => menu(), local: () => menu('local'), solo: () => menu('solo'), saves: () => menu('saves'), help: () => menu('help'), online: async () => { menu('online'); const [r, c] = await Promise.all([api('rooms'), api('config')]); rooms = r.rooms || []; lan = c.lan || []; if (page === 'online' && (rooms.length || lan.length) && !$('#code')?.value) menu('online'); },
+  resume: () => loadPack(LS.get('ds_auto')), load: v => loadPack(LS.get('ds_save' + v)), rejoin: () => app.startNet(LS.get('ds_seat')), tutorial: () => app.startLocal({ opts: { scenario: 'tutorial', difficulty: 'easy' }, mode: 'local', tut: true }), 'go-local': () => app.startLocal({ opts: opts(), mode: 'local' }),
+  'go-solo': () => app.startLocal({ opts: opts(), mode: 'solo', role: pref.role, ai: { [pref.role === 'general' ? 'chancellor' : 'general']: pref.persona } }), create: async () => enter(await api('create', { ...opts(), role: pref.role })), createpub: async () => enter(await api('create', { ...opts(), role: pref.role, public: true })), quick: async () => enter(await api('quick', { ...opts(), role: pref.role })), join: async () => enter(await api('join', { code: $('#code').value, role: pref.role })), joinroom: async v => enter(await api('join', { code: v, role: pref.role })),
+  copy: async () => { const u = `${location.origin}${location.pathname}?room=${app.meta.code}`; try { await navigator.clipboard.writeText(u); app.toast('已複製邀請連結'); } catch { prompt('請複製此連結', u); } }, ai: async v => { const r = await api('ai', { ...app.seat, persona: v }); if (r.error) app.toast(esc(r.error), 'bad'); },
+  pause: () => pauseMenu(true), unpause: () => pauseMenu(false), voice: async () => { try { const on = await app.net.voice(); app.toast(on ? '正在邀請對方通話…' : '已掛斷語音'); if (!on) $('#voice').classList.remove('on'); } catch (e) { app.net?.hang(); app.toast(esc(e.name === 'NotAllowedError' ? '未取得麥克風權限' : e.message), 'bad'); } },
+  save: v => { if (app.views[app.main].battle) return app.toast('交戰中無法存檔', 'bad'); app.toast(LS.set('ds_save' + v, app.pack()) ? `已存入存檔 ${v}` : '瀏覽器空間不足', ''); pauseMenu(true); }, export: () => dl(JSON.stringify(app.pack()), `雙璽_第${app.views[app.main].turn + 1}季.json`), exportnet: async () => { const r = await api('save', app.seat); r.error ? app.toast(esc(r.error), 'bad') : dl(r.save, `雙璽連線_第${app.views[app.main].turn + 1}季.seal`); },
+  quit: async () => { if (app.net) { if (app.views[app.main]?.over) { api('leave', app.seat); localStorage.removeItem('ds_seat'); } } else if (app.host && !app.host.s.over && !app.host.s.battle) app.autosave(); app.stop(); menu(); }, leave: async () => { if (!(await confirmBox('離席後，此席位將開放給他人，確定嗎？'))) return; await api('leave', app.seat); localStorage.removeItem('ds_seat'); app.stop(); menu(); },
+};
+function dl(t, n) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t])); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+function pauseMenu(on) { const b = $('#pausebox'); b.hidden = !on; app.pause = on && !app.net; if (!on) return; b.innerHTML = `<div class="sheet small"><h2>歇息</h2><label>樂 <input type="range" min="0" max="1" step="0.05" value="${vol.m}" data-vol="m"></label><label>聲 <input type="range" min="0" max="1" step="0.05" value="${vol.s}" data-vol="s"></label>${app.net ? `<button class="slip" data-m="exportnet">下載連線存檔</button>` : `<div class="pick">${[1, 2, 3].map(i => `<button class="slip" data-m="save" data-v="${i}">存入 ${i}<small>${esc(LS.get('ds_save' + i)?.label || '空')}</small></button>`).join('')}</div><button class="slip" data-m="export">匯出存檔檔案</button>`}<button class="slip" data-m="quit">${app.net ? '暫離（可重返）' : '存檔並回主選單'}</button>${app.net ? '<button class="slip danger" data-m="leave">離席</button>' : ''}<button class="slip main" data-m="unpause">繼續</button></div>`; }
+function confirmBox(t) { return new Promise(ok => { const d = document.createElement('div'); d.className = 'modal confirm'; d.innerHTML = `<div class="sheet small"><p>${esc(t)}</p><div class="row"><button class="slip main">應允</button><button class="slip">作罷</button></div></div>`; document.body.append(d); d.querySelectorAll('button').forEach((b, i) => { b.onclick = () => { d.remove(); ok(i === 0); }; }); }); }
+
+addEventListener('pointerdown', initAudio, { capture: true }); addEventListener('keydown', initAudio, { capture: true });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-m],[data-p],[data-face]'); if (b && !b.disabled) { sfx('click'); if (b.dataset.m) ACT[b.dataset.m]?.(b.dataset.v); else if (b.dataset.p) { const k = b.dataset.p, v = b.dataset.v; pref[k] = v === 'true' ? true : v === 'false' ? false : v; savePref(); const s = $('#menu').scrollTop; menu(page); $('#menu').scrollTop = s; } else { const r = b.dataset.face; pref.faces[r] = pref.faces[r] === 'm' ? 'f' : 'm'; savePref(); menu(page); } return; }
+  const c = e.target.closest('#court [data-a], #court [data-ui], #gauge [data-ui]'); if (!c || c.disabled) return; if (c.dataset.ui) app.court(!!JSON.parse(c.dataset.ui).court); else app.send(c.dataset.role || app.main, JSON.parse(c.dataset.a));
+});
+document.addEventListener('input', e => { if (e.target.dataset.vol) e.target.dataset.vol === 'm' ? setVol(+e.target.value) : setVol(undefined, +e.target.value); });
+document.addEventListener('change', async e => { const k = e.target.dataset.f, f = e.target.files?.[0]; if (!k || !f) return; const t = await f.text(); if (k === 'net') enter(await api('create', { save: t.trim(), role: pref.role })); else { try { loadPack(JSON.parse(t)); } catch { app.toast('存檔無法讀取', 'bad'); } } });
+const cursors = new Cursors(app); let lastDraw = 0;
+function frame(t) { requestAnimationFrame(frame); cursors.frame(t); if (!app.playing || t - lastDraw < 30) return; lastDraw = t; const v = app.views[app.main]; if (!v) return; if (v.battle) { app.bui.draw(v, t); return; } for (const r in app.panes) if (app.views[r]) app.panes[r].map.draw(app.views[r], t, app.panes[r].ui); }
+requestAnimationFrame(frame); menu(); window.DS = app;
+const rm = new URLSearchParams(location.search).get('room'); if (rm) { const s = LS.get('ds_seat'); if (s?.code === rm.toUpperCase()) app.startNet(s); else api('join', { code: rm, role: pref.role }).then(enter); }

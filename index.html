@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雙璽：共治天下</title>
+<meta name="description" content="雙人非對稱合作策略遊戲：相國與大將軍，共用一座國庫、一份民心。">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="menu"></div>
+<div id="game" hidden>
+  <div id="panes"></div>
+  <div id="corner"><button id="link" title="連線狀態" hidden>●</button><button id="voice" data-m="voice" hidden>語音</button><button data-m="pause">選單</button></div>
+  <div id="wait" hidden></div>
+</div>
+<div id="battle" hidden></div>
+<div id="court" class="modal" hidden></div>
+<div id="guide" hidden></div>
+<div id="pausebox" class="modal" hidden></div>
+<div id="ending" hidden></div>
+<div id="toasts"></div>
+<script src="config.js"></script>
+<script type="module" src="js/ui/main.js"></script>
+</body>
+</html>
