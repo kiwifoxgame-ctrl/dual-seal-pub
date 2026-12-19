@@ -2,6 +2,7 @@
 import { NATIONS, UNITS } from '../core/data.js';
 import { FW, FH, FORMS, LIMIT } from '../core/tactics.js';
 import { sfx } from './audio.js';
+import { art, sceneKey, SCENE_Y } from './pane.js';
 const KAI = '"DFKai-SB","BiauKai","KaiTi","標楷體",serif';
 const GROUND = { plain: ['#b9bd8f', '#8d9a68'], desert: ['#d9bd85', '#c39d5e'], mountain: ['#b3b39c', '#8b8c78'], water: ['#a9bfb4', '#86a39a'] };
 
@@ -41,12 +42,16 @@ export class BattleUI {
     const ks = Object.keys(UNITS).filter(k => b.units.some(u => !u.side && u.k === k));
     this.html('.b-g', `<h4>大將軍・臨陣指揮</h4><div class="row">${btn('general', { sel: 'all' }, '全軍')}${ks.map(k => btn('general', { sel: k }, UNITS[k].g)).join('')}</div><div class="row">${Object.entries(FORMS).filter(([k]) => k !== 'none').map(([k, f]) => btn('general', { op: 'form', v: k }, f.name, f.desc, false, b.form[0] === k)).join('')}</div><div class="row">${btn('general', { op: 'charge' }, '擂鼓', cd('charge', '攻速提升'), b.cd.charge)}${btn('general', { op: 'all' }, '進攻', '自行接戰')}${btn('general', { op: 'hold' }, '堅守', '原地禦敵')}${btn('general', { op: 'retreat' }, '收兵', '損失較小')}${btn('general', { op: 'speed', v: b.speed === 2 ? 1 : 2 }, b.speed === 2 ? '二倍速' : '一倍速', '切換')}</div><p>點選或框選我軍，再點地面移動、點敵軍或城門攻擊。</p>`);
   }
+  /** 遠景：依地形的場景圖（平原雪天換雪景）；還沒載完就先用程式畫的山 */
+  backdrop(terrain, snow) { const k = sceneKey(terrain, snow); if (this.bgk !== k) { this.bgk = k; this.bgi = new Image(); this.bgi.src = art('sc_' + k); } return this.bgi.complete && this.bgi.naturalWidth ? this.bgi : null; }
   draw(v, t) {
     this.v = v; const b = v.battle, r = this.c.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); if (r.width < 5) return;
     if (this.w !== r.width || this.h !== r.height) { this.w = r.width; this.h = r.height; this.c.width = r.width * dpr; this.c.height = r.height * dpr; }
     this.ui(v); const g = this.g, { w, h } = this, snow = b.weather === 'snow', hz = h * 0.2; g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const sky = g.createLinearGradient(0, 0, 0, h), [c0, c1] = GROUND[b.terrain]; sky.addColorStop(0, snow ? '#cfd3d2' : '#e9dcbd'); sky.addColorStop(0.2, snow ? '#e4e6e3' : '#efe5cb'); sky.addColorStop(0.24, c0); sky.addColorStop(1, c1); g.fillStyle = sky; g.fillRect(0, 0, w, h); if (snow) { g.fillStyle = 'rgba(240,243,243,.55)'; g.fillRect(0, hz, w, h); }
-    for (let i = 0; i < 9; i++) { const x = ((i * 0.137 + 0.02) % 1) * w, mh = 50 + (i * 37) % 60, mw = 190 + (i * 53) % 120, gr = g.createLinearGradient(0, hz - mh, 0, hz); gr.addColorStop(0, 'rgba(70,86,84,.5)'); gr.addColorStop(1, 'rgba(120,130,120,.05)'); g.fillStyle = gr; g.beginPath(); g.moveTo(x - mw / 2, hz + 3); g.quadraticCurveTo(x - 20, hz - mh * 1.3, x + 8, hz - mh); g.quadraticCurveTo(x + 40, hz - mh * 0.5, x + mw / 2, hz + 3); g.fill(); }
+    const sky = g.createLinearGradient(0, 0, 0, h), [c0, c1] = GROUND[b.terrain]; sky.addColorStop(0, snow ? '#cfd3d2' : '#e9dcbd'); sky.addColorStop(0.2, snow ? '#e4e6e3' : '#efe5cb'); sky.addColorStop(0.24, c0); sky.addColorStop(1, c1); g.fillStyle = sky; g.fillRect(0, 0, w, h); const bg = this.backdrop(b.terrain, snow);
+    if (bg) { const bh = h * 0.3, sh = Math.min(bg.naturalHeight * 0.7, bg.naturalWidth * bh / w), sy = Math.max(0, Math.min(bg.naturalHeight - sh, bg.naturalHeight * SCENE_Y[this.bgk] - sh * 0.7)); g.drawImage(bg, 0, sy, bg.naturalWidth, sh, 0, 0, w, bh); const fade = g.createLinearGradient(0, h * 0.1, 0, bh); fade.addColorStop(0, c0 + '00'); fade.addColorStop(0.75, c0 + 'e6'); fade.addColorStop(1, c0); g.fillStyle = fade; g.fillRect(0, h * 0.1, w, bh - h * 0.1 + 1); }
+    if (snow) { g.fillStyle = 'rgba(240,243,243,.55)'; g.fillRect(0, hz, w, h); }
+    for (let i = 0; i < (bg ? 0 : 9); i++) { const x = ((i * 0.137 + 0.02) % 1) * w, mh = 50 + (i * 37) % 60, mw = 190 + (i * 53) % 120, gr = g.createLinearGradient(0, hz - mh, 0, hz); gr.addColorStop(0, 'rgba(70,86,84,.5)'); gr.addColorStop(1, 'rgba(120,130,120,.05)'); g.fillStyle = gr; g.beginPath(); g.moveTo(x - mw / 2, hz + 3); g.quadraticCurveTo(x - 20, hz - mh * 1.3, x + 8, hz - mh); g.quadraticCurveTo(x + 40, hz - mh * 0.5, x + mw / 2, hz + 3); g.fill(); }
     g.lineWidth = 1.2; g.strokeStyle = snow ? 'rgba(150,160,160,.4)' : 'rgba(70,80,45,.3)'; for (let i = 0; i < 70; i++) { const [x, y, k] = this.pr((Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1) * 1000, (Math.abs(Math.sin(i * 78.233) * 12543.123) % 1) * 560); g.beginPath(); g.moveTo(x, y); g.lineTo(x - 4 * k, y - 9 * k); g.moveTo(x, y); g.lineTo(x + 4 * k, y - 8 * k); g.stroke(); }
     const items = b.units.map(u => ({ y: u.y, f: () => this.squad(g, u, t) })); if (b.wall) for (let i = 0; i < 14; i++) items.push({ y: i * 40 + 20, f: () => this.wallSeg(g, b.wall, i * 40) }); items.sort((a, z) => a.y - z.y).forEach(i => i.f());
     for (const f of b.fx) this.effect(g, f, t);

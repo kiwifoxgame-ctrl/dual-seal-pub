@@ -3,6 +3,7 @@ import { act, mine, armiesOf, armiesAt, atWar, alive, troops, population, quotaM
 import { ADJ, CITY, MEMO, UNITS, other } from './data.js';
 import { total, armyPower, cityDefense, sumUnits, surround } from './combat.js';
 import { isAdult, guardian, unionReady } from './family.js';
+import { HEROES, SLOTS } from './heroes.js';
 const ME = 'jing';
 
 const say = (s, r, o) => { if (!(o.key && s.memos.some(m => m.by === r && m.key === o.key && m.city === (o.city || null) && (m.req ? !m.done : s.turn - m.t < 3) && s.turn - m.t < 4)) && !s.memos.some(m => m.by === r && m.t === s.turn && m.key === (o.key || null) && m.city === (o.city || null) && (o.text || '') === m.text)) act(s, r, { type: 'memo', ...o }); };
@@ -77,6 +78,7 @@ function household(s, role, persona) {
   if (!F.spouse && s.gold >= 45) act(s, role, { type: 'marry', v: { chancellor: { loyal: 'renxin', cautious: 'chijia', bold: 'shuxiang' }, general: { loyal: 'jiangmen', cautious: 'jingsuan', bold: 'haoxia' } }[role][persona] });
   for (const k of F.kids) if (isAdult(s, k) && !k.city) { const l = mine(s).filter(c => !guardian(s, c.id) && !c.siege).sort((a, b) => (role === 'general' ? isFront(s, b.id) - isFront(s, a.id) : 0) || b.pop - a.pop); if (l[0]) act(s, role, { type: 'ward', kid: k.id, city: l[0].id }); }
   if (unionReady(s) && !s.proposals.some(p => p.type === 'union')) act(s, role, { type: 'propose', p: { type: 'union', args: {} } });
+  const H = s.heroes; if (H && H[role].length < SLOTS && s.gold >= 90) { const k = H.pool.find(k => HEROES[k].side === role); if (k) act(s, role, { type: 'hire', v: k }); } // 群英：有餘裕就延攬
 }
 function chancellor(s, persona) {
   household(s, 'chancellor', persona);

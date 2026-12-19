@@ -2,6 +2,7 @@
 import { CITY, NATIONS, TAX, BUILD, EDICTS, REFORMS, DISCIPLINE, STRATAGEM, UNITS, TERRAIN, MEMO, ROLE, ADJ } from '../core/data.js';
 import { MapView } from './map.js';
 import { SPOUSE, HOUSE } from '../core/family.js';
+import { HEROES, HIRE, PAY, SLOTS } from '../core/heroes.js';
 import { sfx } from './audio.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const wan = n => (n / 10).toFixed(1);
@@ -13,8 +14,20 @@ const meter = (l, v, max = 100) => `<div class="meter"><span>${l}</span><div cla
 const STATUS = { war: '交戰', peace: '和平', truce: '停戰', ally: '盟邦', vassal: '藩屬' };
 const STANCE = { garrison: ['駐防', '治安與安定提升'], bandit: ['剿匪', '清除盜匪、治安 +12'], escort: ['護糧', '本城與鄰城糧道無虞'], train: ['練兵', '訓練提升，耗金'] };
 const unitsText = u => Object.entries(u).map(([k, n]) => `${UNITS[k].name} ${wan(n)}`).join('・');
-export const TABS = { chancellor: { cities: '城池', state: '國政', supply: '糧道', diplo: '外交', family: '家族', log: '紀事' }, general: { army: '軍隊', city: '城防', orders: '軍令', diplo: '外交', family: '家族', log: '紀事' } };
+export const TABS = { chancellor: { cities: '城池', state: '國政', supply: '糧道', diplo: '外交', family: '家族', heroes: '群英', log: '紀事' }, general: { army: '軍隊', city: '城防', orders: '軍令', diplo: '外交', family: '家族', heroes: '群英', log: '紀事' } };
 
+/** 城池場景橫幅：依地形，平原冬季換雪景 */
+export const art = n => `art/${n}.${window.DS_ART || 'jpg'}`;
+export const sceneKey = (terrain, winter) => (winter && terrain === 'plain' ? 'snow' : terrain);
+export const SCENE_Y = { plain: 0.8, water: 0.6, mountain: 0.5, snow: 0.45, desert: 0.42 }; // 各場景圖的看點在圖高的幾成處（橫幅與戰場遠景以此取景）
+const scene = (d, v) => { const k = sceneKey(d.terrain, v.turn % 4 === 3); return `<div class="scene" style="background-image:url(${art('sc_' + k)});background-position:center ${SCENE_Y[k] * 100}%"></div>`; };
+/** 群英大圖 */
+function showHero(k) {
+  const X = HEROES[k]; if (!X || document.querySelector('.modal.herobig')) return;
+  const d = document.createElement('div'); d.className = 'modal herobig'; d.style.zIndex = 70;
+  d.innerHTML = `<figure class="${X.side}"><img src="${art('h_' + k)}" alt=""><figcaption><b>${X.name}</b><em>${X.title}</em><p>${X.desc}</p><p class="dim">「${X.say}」</p></figcaption></figure>`;
+  d.addEventListener('click', () => d.remove()); document.body.append(d);
+}
 export class Pane {
   constructor(root, role, app) {
     Object.assign(this, { root, role, app, tab: role === 'general' ? 'army' : 'cities', city: 'yongning', army: null, ui: {}, n: 3 });
@@ -42,6 +55,7 @@ export class Pane {
     this.app.send('general', { type: 'order', army: this.army, to: h.city, mode: 'assault' });
   }
   doUI(u) {
+    if (u.hero) return showHero(u.hero);
     if (u.tab) this.tab = u.tab; if (u.city) { this.city = u.city; this.map.focus(u.city); if (u.go) this.tab = u.go; } if (u.army) { this.army = u.army; const a = this.v.armies[u.army]; if (a) { this.city = a.at; this.map.focus(a.at); } }
     if (u.n) this.n = u.n; if (u.z) this.map.zoom(u.z); if (u.fit) this.map.fitted = false; if (u.memo !== undefined) return this.toggleMemo(); if (u.arrow) { this.ui = { arrow: true }; this.toggleMemo(false); } if (u.cancel) this.ui = {};
     if (u.preset) { this.app.send(this.role, { type: 'memo', key: u.preset, city: this.city }); this.toggleMemo(false); } if (u.court) this.app.court(true); this.render();
@@ -66,7 +80,7 @@ export class Pane {
     const c = v.cities[this.city], d = CITY[this.city]; let h = '';
     if (c.owner === 'jing') {
       const m = (c.warm + c.calm + c.loyal) / 3, canCrop = v.date.endsWith('春') || v.date.endsWith('冬');
-      h += `<div class="card"><h3>${d.name}<em>${TERRAIN[d.terrain].name}・人口 ${wan(c.pop)} 萬・民心 ${Math.round(m)}</em></h3>${c.revolt ? '<p class="warn">城中暴動，產出停止！請將軍派兵鎮壓，或開倉賑濟。</p>' : ''}${c.bandits ? '<p class="warn">盜匪橫行，商稅減半、糧道有險。只有將軍能剿匪。</p>' : ''}${c.siege ? `<p class="warn">城池被圍，約可支撐 ${c.siege.left} 季。</p>` : ''}${c.occupied ? `<p class="note">新附之地：安撫（你）與駐軍（將軍）並行才能歸心。歸心達 50 即歸附。</p>` : ''}
+      h += `<div class="card">${scene(d, v)}<h3>${d.name}<em>${TERRAIN[d.terrain].name}・人口 ${wan(c.pop)} 萬・民心 ${Math.round(m)}</em></h3>${c.revolt ? '<p class="warn">城中暴動，產出停止！請將軍派兵鎮壓，或開倉賑濟。</p>' : ''}${c.bandits ? '<p class="warn">盜匪橫行，商稅減半、糧道有險。只有將軍能剿匪。</p>' : ''}${c.siege ? `<p class="warn">城池被圍，約可支撐 ${c.siege.left} 季。</p>` : ''}${c.occupied ? `<p class="note">新附之地：安撫（你）與駐軍（將軍）並行才能歸心。歸心達 50 即歸附。</p>` : ''}
         <div class="two">${meter('溫飽', c.warm)}${meter('安定', c.calm)}${meter('歸心', c.loyal)}${meter('治安', c.order)}</div><p class="dim">糧倉 ${c.grain}（每季食用 ${c.eat}，可支 ${(c.grain / c.eat).toFixed(1)} 季）${c.exempt ? `・免稅尚餘 ${c.exempt} 季` : ''}</p>
         <div class="grid4">${Object.entries(BUILD).map(([k, b]) => { const cost = b.cost + c[k] * 15, max = c[k] >= b.max; return B({ type: 'build', city: c.id, what: k }, `<span>${b.name} <b>${c[k]}</b> 級</span>`, { sub: max ? '已達頂級' : `${cost} 金・${b.desc}`, dis: max || c.built || c.revolt || v.gold < cost }); }).join('')}</div>
         <div class="row">${B({ type: 'relief', city: c.id }, '開倉賑濟', { sub: '糧 10・溫飽 +14', dis: c.relieved || v.food < 10 })}${B({ type: 'settle', city: c.id }, '安置流民', { sub: '金 12 糧 6・人口 +0.5 萬', dis: c.settled || v.gold < 12 || v.food < 6 })}${B({ type: 'crop', city: c.id }, c.crop === 'grain' ? '改種桑麻' : '改種五穀', { sub: canCrop ? (c.crop === 'grain' ? '糧減半、商稅增' : '恢復糧產') : '冬春可改', dis: !canCrop })}${c.occupied ? B({ type: 'pacify', city: c.id }, c.pacify ? '安撫中' : '遣官安撫', { on: c.pacify, sub: '每季 6 金' }) : ''}</div>${c.built ? '<p class="dim">本季工程已動工。</p>' : ''}</div>`;
@@ -74,7 +88,7 @@ export class Pane {
     h += `<table class="list"><tr><th>城池</th><th>人口</th><th>溫飽</th><th>安定</th><th>歸心</th><th>治安</th><th>糧</th></tr>${Object.values(v.cities).filter(x => x.owner === 'jing').sort((a, b) => a.warm + a.calm + a.loyal - b.warm - b.calm - b.loyal).map(x => `<tr class="${x.id === this.city ? 'on' : ''}" data-ui="${J({ city: x.id })}"><td>${CITY[x.id].name}${x.revolt ? '<u class="t r">亂</u>' : ''}${x.bandits ? '<u class="t p">匪</u>' : ''}${x.occupied ? '<u class="t y">附</u>' : ''}${x.siege ? '<u class="t r">圍</u>' : ''}</td><td>${wan(x.pop)}</td>${[x.warm, x.calm, x.loyal, x.order].map(n => `<td class="${tone(n)}">${n}</td>`).join('')}<td class="${x.grain / x.eat < 1 ? 'bad' : ''}">${(x.grain / x.eat).toFixed(1)}季</td></tr>`).join('')}</table>`;
     return h;
   }
-  foreign(v, c, d) { const N = v.nations[c.owner]; return `<div class="card"><h3>${d.name}<em>${NATIONS[c.owner].full}・${TERRAIN[d.terrain].name}${d.capital ? '・都城' : ''}</em></h3><p>${STATUS[N.status]}，關係 ${N.rel}。${this.role === 'chancellor' ? '前線軍情只有大將軍知曉，可用奏摺詢問。' : ''}</p></div>`; }
+  foreign(v, c, d) { const N = v.nations[c.owner]; return `<div class="card">${scene(d, v)}<h3>${d.name}<em>${NATIONS[c.owner].full}・${TERRAIN[d.terrain].name}${d.capital ? '・都城' : ''}</em></h3><p>${STATUS[N.status]}，關係 ${N.rel}。${this.role === 'chancellor' ? '前線軍情只有大將軍知曉，可用奏摺詢問。' : ''}</p></div>`; }
   p_state(v) {
     const f = v.forecast, pr = (p, t, o) => B({ type: 'propose', p }, t, o);
     return `<div class="card"><h4>稅制</h4>${seg(Object.entries(TAX).map(([k, t]) => B({ type: 'tax', v: k }, t.name, { on: v.tax === k, sub: `稅 ×${t.mul}・溫飽 ${t.warm > 0 ? '+' : ''}${t.warm}` })))}<p class="dim">本季預估：金 +${f.goldIn} −${f.goldOut}，糧 +${f.foodIn} −${f.foodOut}</p></div>
@@ -114,7 +128,7 @@ export class Pane {
   }
   city2(v, c, d) {
     const room = Math.max(0, Math.floor(v.quotaMax - v.troops)), bad = c.occupied || c.revolt || c.siege, mood = { revolt: '暴動', bad: '民怨沸騰', ok: '尚稱平靜', good: '安居樂業' }[c.mood], wall = 15 + 8 * Math.floor(c.wall), spring = v.date.endsWith('春');
-    return `<div class="card"><h3>${d.name}<em>${TERRAIN[d.terrain].name}・人口 ${wan(c.pop)} 萬・城防 ${c.wall}</em></h3>${c.revolt ? `<p class="warn">城中暴動！</p><div class="row">${B({ type: 'suppress', city: c.id }, '派兵鎮壓', { sub: '歸心 −10', cls: 'main' })}</div>` : ''}${c.occupied ? '<p class="note">新附之地：駐軍於此，並請相國安撫。</p>' : ''}${c.bandits ? '<p class="warn">盜匪橫行！將駐軍軍令改為「剿匪」。</p>' : ''}<p>民情：${mood || '無駐軍回報，請詢相國'}</p>
+    return `<div class="card">${scene(d, v)}<h3>${d.name}<em>${TERRAIN[d.terrain].name}・人口 ${wan(c.pop)} 萬・城防 ${c.wall}</em></h3>${c.revolt ? `<p class="warn">城中暴動！</p><div class="row">${B({ type: 'suppress', city: c.id }, '派兵鎮壓', { sub: '歸心 −10', cls: 'main' })}</div>` : ''}${c.occupied ? '<p class="note">新附之地：駐軍於此，並請相國安撫。</p>' : ''}${c.bandits ? '<p class="warn">盜匪橫行！將駐軍軍令改為「剿匪」。</p>' : ''}<p>民情：${mood || '無駐軍回報，請詢相國'}</p>
       <h4>徵兵<em>額度尚餘 ${wan(room)} 萬</em></h4>${seg([1, 3, 5, 10].map(n => B({ n }, wan(n) + '萬', { ui: 1, on: this.n === n })))}<div class="grid2">${Object.entries(UNITS).map(([k, u]) => B({ type: 'recruit', city: c.id, unit: k, n: this.n }, u.name, { sub: `${u.cost * this.n} 金${{ inf: '・克騎', cav: '・克弓', arc: '・克步', navy: '・水戰', siege: '・破城' }[k]}`, dis: bad || (k === 'navy' && !d.port) || v.gold < u.cost * this.n || room < this.n || this.n > c.pop * 0.12 })).join('')}</div><p class="dim">每徵 1 萬兵，相國就少 1 萬勞力。${spring ? '<b class="bad">春耕徵兵會折損秋收！</b>' : ''}</p>
       <div class="row">${B({ type: 'fortify', city: c.id }, '增築城防', { sub: c.wall >= 6 ? '已極' : `${wall} 金・城防 +1`, dis: c.wall >= 6 || c.fortified || v.gold < wall })}</div></div>`;
   }
@@ -127,7 +141,7 @@ export class Pane {
   p_diplo(v) {
     return `<div class="card"><h4>外交<em>本季使節 ${v.envoys} 名・威望 ${v.prestige}</em></h4><p class="dim">兩位重臣共用使節。威望越高，談判越有利。</p></div>` + Object.values(v.nations).filter(n => n.cities).map(n => {
       const N = NATIONS[n.id], st = n.status, p = (type, t, o) => B({ type: 'propose', p: { type, args: { nation: n.id } } }, t, { cls: 'seal', ...o }), off = !v.envoys;
-      return `<div class="card nation"><img src="art/${n.id}.jpg" alt=""><div><h4 style="color:${N.color}">${N.full}<em>${N.title}・${n.cities} 城${n.str ? `・兵約 ${wan(n.str)} 萬` : ''}</em></h4><p><b class="st ${st}">${STATUS[st]}${st === 'truce' ? ` ${n.truce} 季` : ''}</b> 關係 ${n.rel}${n.trade ? '・通商中' : ''}${n.embargo ? `・商路斷絕 ${n.embargo} 季` : ''}${n.feud.length ? `・與${n.feud.map(f => NATIONS[f].name).join('、')}交兵` : ''}</p><p class="dim">${N.hint}</p>${st === 'vassal' ? '' : `${meter('臣服之勢', n.vassal, 90)}
+      return `<div class="card nation"><img src="art/${n.id}.${window.DS_ART || 'jpg'}" alt=""><div><h4 style="color:${N.color}">${N.full}<em>${N.title}・${n.cities} 城${n.str ? `・兵約 ${wan(n.str)} 萬` : ''}</em></h4><p><b class="st ${st}">${STATUS[st]}${st === 'truce' ? ` ${n.truce} 季` : ''}</b> 關係 ${n.rel}${n.trade ? '・通商中' : ''}${n.embargo ? `・商路斷絕 ${n.embargo} 季` : ''}${n.feud.length ? `・與${n.feud.map(f => NATIONS[f].name).join('、')}交兵` : ''}</p><p class="dim">${N.hint}</p>${st === 'vassal' ? '' : `${meter('臣服之勢', n.vassal, 90)}
         <div class="row">${B({ type: 'gift', nation: n.id }, '朝貢贈禮', { sub: '20 金・關係↑', dis: off || v.gold < 20 })}${B({ type: 'trade', nation: n.id }, n.trade ? '斷絕通商' : '開放通商', { sub: n.trade ? '滿四季後斷，其國大窘' : '關係需達 10', dis: !n.trade && (off || n.rel < 10 || st === 'war') })}${B({ type: 'sow', nation: n.id }, '離間', { sub: '25 金', dis: off || v.gold < 25 })}</div>
         <div class="row">${st === 'war' ? p('peace', '議和', { sub: '20 金' }) : p('war', '宣戰', { sub: ['truce', 'ally'].includes(st) ? '背盟！民心大損' : '' })}${st === 'war' || st === 'ally' ? '' : p('ally', '結盟', { sub: '關係需達 35', dis: n.rel < 35 })}${p('vassal', '勸降稱臣', { sub: `需 90・威望 −10`, dis: v.prestige < 10 })}</div>`}</div></div>`;
     }).join('');
@@ -138,6 +152,14 @@ export class Pane {
     const kid = (k, own) => `<div class="kid"><b>${esc(k.name)}</b><span>文 ${'●'.repeat(k.wen)}${'○'.repeat(5 - k.wen)}　武 ${'●'.repeat(k.wu)}${'○'.repeat(5 - k.wu)}</span><span class="dim">${k.adult ? (k.city ? `監管${CITY[k.city].name}（產出 +${k.wen * 4}%、城防 +${k.wu * 5}%）` : '待命') : `年幼，還需 ${8 - k.age} 季`}${k.wed ? '・已聯姻' : ''}</span>${own && k.adult ? `<div class="row">${mineC && k.city !== this.city ? B({ type: 'ward', kid: k.id, city: this.city }, `派往${CITY[this.city].name}`, { dis: !!taken, tip: taken ? `已由${taken.name}監管` : '' }) : ''}${k.city ? B({ type: 'ward', kid: k.id, city: null }, '召回') : ''}</div>` : ''}</div>`;
     const house = r => { const f = F[r], own = r === me, S = SPOUSE[r]; return `<div class="card"><h4>${HOUSE[r]}<em>${ROLE[r]}${own ? '（你）' : ''}</em></h4>${f.spouse ? `<p>伴侶 <b>${esc(f.spouse.name)}</b>　${S[f.spouse.k].name}<br><span class="dim">${S[f.spouse.k].desc}</span></p>` : own ? `<p class="dim">擇一位伴侶（聘禮 15 金）。伴侶只帶來加成，永不離心。</p><div class="grid2">${Object.entries(S).map(([k, x]) => B({ type: 'marry', v: k }, x.name, { sub: x.desc, dis: v.gold < 15 })).join('')}</div>` : '<p class="dim">尚未成婚。</p>'}${f.kids.length ? f.kids.map(k => kid(k, own)).join('') : f.spouse ? '<p class="dim">尚無子嗣。成婚後每季都有機會添丁，至多三名。</p>' : ''}</div>`; };
     return `${house(me)}${house(me === 'chancellor' ? 'general' : 'chancellor')}<div class="card seal"><h4>兩家聯姻<em>需雙璽合印</em></h4>${F.union != null ? '<p class="dim">兩家已結為姻親。</p>' : `<p class="dim">兩府各有一名成年子嗣時可提案：猜忌 −20、威望 +3。</p>${B({ type: 'propose', p: { type: 'union', args: {} } }, '提議聯姻', { dis: !F.ready })}`}</div><p class="dim">子嗣出生 8 季後成年，可監管一座我國城池：先在地圖點選城池，再按「派往」。</p>`;
+  }
+  p_heroes(v) {
+    const H = v.heroes; if (!H) return '<div class="card"><p class="dim">這一局還沒有群英：舊存檔過了這一季就會有名士來投；連線雙人則要等連線伺服器更新。</p></div>';
+    const me = this.role, ot = me === 'chancellor' ? 'general' : 'chancellor', full = H[me].length >= SLOTS;
+    const card = (k, btn) => { const X = HEROES[k]; return `<div class="hero ${X.side}"><img src="${art('h_' + k)}" alt="" loading="lazy" data-ui='${J({ hero: k })}'><div><b>${X.name}</b><em>${X.title}</em><p>${X.desc}</p><p class="dim">「${X.say}」</p>${btn || ''}</div></div>`; };
+    const office = r => `<div class="card"><h4>${r === 'chancellor' ? '文臣' : '武將'}<em>${ROLE[r]}${r === me ? '（你）' : ''}・在任 ${H[r].length}/${SLOTS}</em></h4>${H[r].length ? H[r].map(k => card(k, r === me ? B({ type: 'dismiss', v: k }, '辭退') : '')).join('') : '<p class="dim">尚無人在任。</p>'}</div>`;
+    const pool = H.pool.map(k => { const mineH = HEROES[k].side === me; return card(k, mineH ? B({ type: 'hire', v: k }, `延攬（${HIRE} 金）`, { cls: 'main', dis: full || v.gold < HIRE || v.phase !== 'govern', tip: full ? '在任已滿，請先辭退一位' : v.gold < HIRE ? '金不足' : '' }) : `<p class="dim">須由${ROLE[ot]}延攬</p>`); }).join('');
+    return `${office(me)}<div class="card"><h4>客居都城<em>${H.pool.length} 位</em></h4>${pool || '<p class="dim">眼下沒有名士在都城。每隔幾季會有人遊歷而來。</p>'}</div>${office(ot)}<p class="dim">相國延攬文臣、大將軍延攬武將，各至多 ${SLOTS} 位在任；每位每季俸祿 ${PAY} 金。辭退後仍留在都城，可再延攬。點頭像可看大圖。</p>`;
   }
   p_log(v) { let t = null; return `<div class="chron">${[...v.log].reverse().map(l => { const y = l.t !== t ? `<h5>第 ${Math.floor(l.t / 4) + 1} 年 ${'春夏秋冬'[l.t % 4]}</h5>` : ''; t = l.t; return `${y}<p class="${l.kind}">${esc(l.text)}</p>`; }).join('')}</div>`; }
 }

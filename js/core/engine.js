@@ -2,6 +2,7 @@
 import * as D from './data.js';
 import { total, sumUnits, armyPower, cityDefense, autoResolve, surround } from './combat.js';
 import { EVENTS } from './events.js';
+import { heroes, heroIs, heroPay, heroLoss, ACTIONS as HERO, heroSeason } from './heroes.js';
 import { fam, spouseIs, guardian, guardYield, ACTIONS as FAMILY, familySeason, unionReady, union } from './family.js';
 import { planNations, nationEconomy } from './ai.js';
 import { createBattle, stepBattle, battleAct } from './tactics.js';
@@ -46,7 +47,7 @@ export function newGame({ scenario = 'standard', difficulty = 'normal', timed = 
     proposals: [], events: [], spoils: [], memos: [], captives: [], scouts: {}, convoys: [], routes: {}, envoys: 2, log: [], queue: [], battle: null, over: null, unified: false, lastEvents: {},
     stats: { battles: 0, wins: 0, captured: 0, vassals: 0, lost: 0, stamps: 0 }, history: [],
   };
-  fam(s);
+  fam(s); heroes(s);
   if (scenario !== 'tutorial' && typeof start === 'string' && start !== ME && S.nations.includes(start)) { s.swap = start; s.capital = capitalOf(ME, s); const lack = Math.max(0, 460 - D.CITIES.filter(c => c.nation === start).reduce((a, c) => a + c.pop, 0)) * 0.5; s.gold += Math.round(lack); s.food += Math.round(lack); } // 自選國都位置
   for (const d of D.CITIES) {
     if (!S.nations.includes(d.nation)) continue;
@@ -105,8 +106,8 @@ export function cityYield(s, c, se = season(s)) {
   const tm = c.exempt > 0 ? 0 : TAX[s.tax].mul * (r === 'juntian' ? 0.9 : 1), of = 0.55 + c.order / 200;
   const guard = armiesAt(s, c.id).length ? 1.15 : 1; // 將軍專屬「護境」：駐軍之城商路收益增加
   const trade = (5 * c.market + (c.crop === 'silk' ? c.pop * 0.05 : 0)) * of * guard * (c.bandits ? 0.5 : 1) * (has('junshu') ? 1.25 : 1) * (r === 'zhongshang' ? 1.45 : 1) * (c.occupied ? 0.5 : 1);
-  const gm = guardYield(s, c.id), cj = gm * (spouseIs(s, 'chijia') ? 1.08 : 1); f *= gm; // 子嗣監管、伴侶持家
-  return { food: f, levy: f * Math.min(0.6, 0.32 * tm), tax: c.pop * 0.055 * tm * of * (c.occupied ? 0.5 : 1) * cj, trade: trade * cj, eat };
+  const gm = guardYield(s, c.id), cj = gm * (spouseIs(s, 'chijia') ? 1.08 : 1); f *= gm * (heroIs(s, 'guan') ? 1.1 : 1); // 子嗣監管、伴侶持家、群英
+  return { food: f, levy: f * Math.min(0.6, 0.32 * tm), tax: c.pop * 0.055 * tm * of * (c.occupied ? 0.5 : 1) * cj, trade: trade * cj * (heroIs(s, 'tao') ? 1.15 : 1), eat };
 }
 export const tradeIncome = (s, n) => (['lan', 'cang', 'xi'].includes(n) ? 14 : 8) * (s.nations[n].status === 'ally' ? 1.4 : 1);
 export function forecast(s) {
@@ -118,7 +119,7 @@ export function forecast(s) {
     if (N.status === 'vassal') { goldIn += 10; foodIn += 8; }
   }
   const T = troops(s); let goldOut = T * 0.25, foodOut = T * 0.5;
-  for (const e of s.edicts) goldOut += EDICTS[e].cost;
+  for (const e of s.edicts) goldOut += EDICTS[e].cost; goldOut += heroPay(s);
   goldOut += mine(s).filter(c => c.pacify).length * 6;
   if (s.reform === 'tuntian') foodOut -= armiesOf(s, ME).filter(a => !a.siegeOf).reduce((t, a) => t + total(a) * 0.35, 0);
   return { goldIn, goldOut, foodIn, foodOut };
@@ -425,6 +426,7 @@ export function act(s, role, a) {
   if (has(GOVERN[other(role)], t)) return `此事歸${ROLE[other(role)]}掌管`;
   const f = has(GOVERN[role], t) ? GOVERN[role][t] : has(SHARED, t) ? SHARED[t] : null;
   if (has(FAMILY, t)) return s.phase !== 'govern' ? '家事須在施政階段辦理' : FAMILY[t](s, a, role, { rnd: () => rnd(s), log: (x, y, k) => log(s, x, y, k), role: r => ROLE[r] }) ?? null;
+  if (has(HERO, t)) return s.phase !== 'govern' ? '延攬須在施政階段辦理' : HERO[t](s, a, role, { log: (x, y, k) => log(s, x, y, k), role: r => ROLE[r] }) ?? null;
   if (!f) return '無效指令'; if (s.phase !== 'govern') return '此事須在施政階段辦理';
   return f(s, a) ?? null;
 }
@@ -564,7 +566,7 @@ function startFight(s, q) {
   }
   if (pm?.some(a => a.personal)) { s.battle = createBattle(s, f); s.phase = 'battle'; log(s, `大將軍親征${CITY[c.id].name}！`, 'both', 'war'); return; }
   const jg = s.reform === 'jungong' ? 1.1 : 1;
-  let A = armyPower(atts, ud, { atk: true, terrain: T, waterRoute: water, quality: q.by === ME ? jg : 1 }) * surround(s, c.id, q.by), B = cityDefense(s, c.id, defs, ua) * (c.owner === ME ? jg : 1);
+  let A = armyPower(atts, ud, { atk: true, terrain: T, waterRoute: water, quality: q.by === ME ? jg * (heroIs(s, 'huo') ? 1.08 : 1) : 1 }) * surround(s, c.id, q.by), B = cityDefense(s, c.id, defs, ua) * (c.owner === ME ? jg : 1);
   if (pm) { // 相國的戰時支援
     const st = pm.map(a => a.strat), used = [], mA = q.by === ME, boost = k => { if (mA) A *= k; else B *= k; }, foeMul = k => { if (mA) B *= k; else A *= k; };
     const pay = (k, g, fd, p) => { if (!st.includes(k) || s.gold < g || s.food < fd || s.prestige < p) return false; s.gold -= g; s.food -= fd; s.prestige -= p; used.push(D.STRATAGEM[k].name); return true; };
@@ -579,9 +581,9 @@ function startFight(s, q) {
 }
 export function applyFight(s, f, r) {
   const c = s.cities[f.city], atts = f.ids.map(i => s.armies[i]).filter(Boolean), defs = f.defs.map(i => s.armies[i]).filter(Boolean), sum = l => l.reduce((t, a) => t + total(a), 0);
-  const a0 = sum(atts), d0 = sum(defs);
-  if (r.byUnit) { for (const [l, side] of [[atts, 'att'], [defs, 'def']]) for (const x of l) { for (const k in x.units) x.units[k] *= r.byUnit[side][k] ?? 1; tidy(s, x); } }
-  else { for (const x of atts) lose(s, x, r.attLoss); for (const x of defs) lose(s, x, r.defLoss); }
+  const a0 = sum(atts), d0 = sum(defs), hl = x => (x.owner === ME ? heroLoss(s) : 1);
+  if (r.byUnit) { for (const [l, side] of [[atts, 'att'], [defs, 'def']]) for (const x of l) { for (const k in x.units) x.units[k] *= 1 - (1 - (r.byUnit[side][k] ?? 1)) * hl(x); tidy(s, x); } }
+  else { for (const x of atts) lose(s, x, r.attLoss * hl(x)); for (const x of defs) lose(s, x, r.defLoss * hl(x)); }
   const la = atts.filter(a => s.armies[a.id]), ld = defs.filter(a => s.armies[a.id]), me = f.by === ME ? 'att' : f.vs === ME ? 'def' : null, nm = CITY[f.city].name;
   const al = ((a0 - sum(la)) / 10).toFixed(1), dl = ((d0 - sum(ld)) / 10).toFixed(1), res = r.result === 'win' && !la.length ? 'repelled' : r.result;
   if (me) {
@@ -637,6 +639,7 @@ function people(s) {
     let w = T[c.exempt > 0 ? 'low' : s.tax].warm + (s.quota >= 20 ? -3 : s.quota >= 15 ? -1.5 : 0) - (draft > 0.14 ? 2 : 0) - (has('jinjiu') ? 1 : 0) + (s.reform === 'juntian' ? 2 : 0), k = s.discipline === 'strict' ? 1 : 0, l = (has('keju') ? 1.5 : 0) - (s.reform === 'jungong' ? 0.5 : 0);
     if (c.grain <= 0) { const big = -c.grain > c.pop * 0.05; c.grain = 0; w -= big ? 14 : 7; c.pop = Math.round(c.pop * (big ? 0.96 : 0.99)); log(s, `${n}糧倉見底，民有饑色。`, 'chancellor', 'bad'); } else w += ratio > 3 ? 3 : ratio > 1.5 ? 1 : -2;
     c.order = clamp(c.order - 3 + (guard ? 8 : 0) + (has('baojia') ? 4 : 0) + (c.warm < 30 ? -6 : c.warm > 60 ? 2 : 0) - (c.bandits ? 4 : 0)); // 護境：駐軍提升治安
+    if (heroIs(s, 'yan')) c.order = clamp(c.order + 2);
     if (guardian(s, c.id)) { c.order = clamp(c.order + 3); l += 1; } if (guard && spouseIs(s, 'haoxia')) c.order = clamp(c.order + 3); if (spouseIs(s, 'renxin')) w += 1.5; // 家族加成
     const hunt = g.find(a => a.stance === 'bandit');
     if (hunt) { c.order = clamp(c.order + 12); if (c.bandits) { c.bandits = false; c.calm = clamp(c.calm + 10); s.gold += 8; s.prestige = clamp(s.prestige + 1); log(s, `${hunt.name}軍剿平${n}盜匪，繳獲 8 金。`, 'both', 'good'); lose(s, hunt, 0.03); } }
@@ -670,9 +673,10 @@ function people(s) {
 // ───────── 季末與勝負 ─────────
 function endSeason(s) {
   for (const a of armiesOf(s, ME)) if (a.risky && a.at !== s.capital && rnd(s) < 0.03) { const n = atWar(s)[0]; if (n) { log(s, `${a.name}率部叛逃${N_(n)}！`, 'both', 'bad'); if (a.siegeOf) endSiege(s, a); delete s.armies[a.id]; s.suspicion = clamp(s.suspicion + 6); } }
-  s.mobilized = Math.max(0, s.mobilized - 1); s.reformCd = Math.max(0, s.reformCd - 1); s.amnestyCd = Math.max(0, s.amnestyCd - 1); s.dispatched = false; s.envoys = 2; s.suspicion = clamp(s.suspicion - 0.5);
+  s.mobilized = Math.max(0, s.mobilized - 1); s.reformCd = Math.max(0, s.reformCd - 1); s.amnestyCd = Math.max(0, s.amnestyCd - 1); s.dispatched = false; s.envoys = heroIs(s, 'su') ? 3 : 2; s.suspicion = clamp(s.suspicion - 0.5);
   nationEconomy(s, { rnd: () => rnd(s), log: (t, a, k) => log(s, t, a, k), feud: (a, b, on) => feud(s, a, b, on), declare: n => declareWar(s, n, false), name: N_ });
   familySeason(s, { rnd: () => rnd(s), log: (t, a, k) => log(s, t, a, k) });
+  heroSeason(s, { rnd: () => rnd(s), log: (t, a, k) => log(s, t, a, k), role: r => ROLE[r] });
   const m = nationMorale(s);
   s.history.push({ t: s.turn, gold: Math.round(s.gold), food: Math.round(s.food), morale: Math.round(m), cities: mine(s).length, troops: Math.round(troops(s)), susp: Math.round(s.suspicion) });
   if (checkOver(s, m)) return;
