@@ -93,3 +93,6 @@ u.t{text-decoration:none;color:#fff;font-size:calc(11px*var(--fs));padding:1px 4
 @media(min-width:821px){.single .pane{grid-template-columns:minmax(0,1fr) clamp(400px,calc(30vw*var(--fs)),min(calc(490px*var(--fs)),46vw))}.single #panes{grid-template-rows:max(62px,calc(54px*var(--fs))) minmax(0,1fr)}.court-body{grid-template-columns:calc(130px*var(--fs)) minmax(0,1fr) calc(130px*var(--fs))}}
 @media(min-width:1251px){.local #panes{grid-template-columns:minmax(0,1fr) max(158px,calc(138px*var(--fs))) minmax(0,1fr)}}
 @media(max-width:1250px){.local #panes{grid-template-columns:minmax(0,1fr) max(128px,calc(112px*var(--fs))) minmax(0,1fr)}}
+
+/* 信箱帳號 */
+.acct{display:flex;flex-direction:column;gap:10px;align-items:flex-start}.acct .seg{width:min(420px,100%);margin-top:0}.fld{width:min(420px,100%);padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:#fffaf0;font-size:calc(16px*var(--fs))}.fld:focus{outline:2px solid var(--gold);outline-offset:1px}.acct small{color:var(--dim)}#a-msg{min-height:1.5em;color:var(--bad);font-weight:700}#a-msg.good{color:var(--ok)}
