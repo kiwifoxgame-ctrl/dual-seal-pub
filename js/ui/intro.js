@@ -9,13 +9,20 @@ export function introDue(hasProgress) {
   return true;
 }
 /** 播開場動畫，結束（看完、跳過、播不了）後呼叫 done。要在點按事件裡呼叫，瀏覽器才肯出聲；被擋下時先靜音播。 */
-export function playIntro(done, src = 'intro/zh-TW.mp4') {
+const TEXT = { 'zh-TW': ['跳過', '點一下開啟聲音', '載入中…'], 'zh-CN': ['跳过', '点一下开启声音', '载入中…'], ja: ['スキップ', 'タップで音声オン', '読み込み中…'], en: ['Skip', 'Tap for sound', 'Loading...'] };
+/** 看哪個語言版本：遊戲還沒有語言設定，先看瀏覽器語言（簡體中文／其他中文／日文，其餘看英文版）；localStorage ds_lang 可指定 */
+export function introLang() {
+  let l = 'zh-TW'; try { const p = localStorage.getItem('ds_lang'); if (TEXT[p]) return p; l = String(navigator.languages?.[0] || navigator.language || l).toLowerCase(); } catch { /* 用預設 */ }
+  return l.startsWith('zh') ? (/cn|sg|my|hans/.test(l) ? 'zh-CN' : 'zh-TW') : l.startsWith('ja') ? 'ja' : 'en';
+}
+export function playIntro(done, lang = introLang()) {
+  const src = `intro/${lang}.mp4`, [tSkip, tSound, tLoad] = TEXT[lang];
   const el = (tag, css, text = '') => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; return e; };
   const wrap = el('div', 'position:fixed;inset:0;z-index:90;background:#000;opacity:0;transition:opacity .3s');
   const video = el('video', 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000');
   const PILL = 'position:absolute;padding:.55em 1.1em;border-radius:2em;border:1px solid #fff8;background:#1a1410aa;color:#fff;font:min(2.2vw,3.2vh)/1 var(--kai,serif);';
-  const skip = el('button', PILL + 'right:3vw;top:3vh;cursor:pointer', '跳過 ▸▸'), hint = el('div', PILL + 'left:50%;top:50%;transform:translate(-50%,-50%);border:none;background:none;opacity:.8;pointer-events:none', '載入中…');
-  const sound = el('button', PILL + 'left:50%;bottom:6vh;transform:translateX(-50%);cursor:pointer;display:none', '🔈 點一下開啟聲音');
+  const skip = el('button', PILL + 'right:3vw;top:3vh;cursor:pointer', tSkip + ' ▸▸'), hint = el('div', PILL + 'left:50%;top:50%;transform:translate(-50%,-50%);border:none;background:none;opacity:.8;pointer-events:none', tLoad);
+  const sound = el('button', PILL + 'left:50%;bottom:6vh;transform:translateX(-50%);cursor:pointer;display:none', '🔈 ' + tSound);
   video.setAttribute('playsinline', ''); video.preload = 'auto'; video.src = src; wrap.append(video, hint, sound, skip); document.body.append(wrap); requestAnimationFrame(() => (wrap.style.opacity = '1'));
   let over = false, shown = false; hush(true);
   const finish = () => {
