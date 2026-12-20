@@ -36,7 +36,7 @@ export function log(s, text, aud = 'both', kind = '') { s.log.push({ t: s.turn, 
 const N_ = n => (n === 'man' ? '獠部' : NATIONS[n].name + '國');
 
 // ───────── 建立新局 ─────────
-export function newGame({ scenario = 'standard', difficulty = 'normal', timed = false, start = null, seed = Date.now() & 0x7fffffff } = {}) {
+export function newGame({ scenario = 'standard', difficulty = 'normal', timed = false, start = null, xmas = false, seed = Date.now() & 0x7fffffff } = {}) {
   if (!Object.hasOwn(D.SCENARIOS, scenario)) scenario = 'standard';
   if (!Object.hasOwn(D.DIFFICULTY, difficulty)) difficulty = 'normal';
   const S = D.SCENARIOS[scenario];
@@ -47,7 +47,7 @@ export function newGame({ scenario = 'standard', difficulty = 'normal', timed = 
     proposals: [], events: [], spoils: [], memos: [], captives: [], scouts: {}, convoys: [], routes: {}, envoys: 2, log: [], queue: [], battle: null, over: null, unified: false, lastEvents: {},
     stats: { battles: 0, wins: 0, captured: 0, vassals: 0, lost: 0, stamps: 0 }, history: [],
   };
-  fam(s); heroes(s);
+  fam(s); heroes(s); if (xmas && scenario !== 'tutorial') s.xmas = 1;   // 聖誕活動期間開局：第二季送一次「雪夜狐仙」賀禮（events.js xmas）
   if (scenario !== 'tutorial' && typeof start === 'string' && start !== ME && S.nations.includes(start)) { s.swap = start; s.capital = capitalOf(ME, s); const lack = Math.max(0, 460 - D.CITIES.filter(c => c.nation === start).reduce((a, c) => a + c.pop, 0)) * 0.5; s.gold += Math.round(lack); s.food += Math.round(lack); } // 自選國都位置
   for (const d of D.CITIES) {
     if (!S.nations.includes(d.nation)) continue;
@@ -703,6 +703,7 @@ function startCouncil(s, first) {
   for (const m of s.memos) if (m.req && !m.done && (s.turn - m.t >= 4 || (m.key === 'bandit' && !s.cities[m.city]?.bandits) || (m.key === 'garrison' && armiesAt(s, m.city).length) || (m.city && s.cities[m.city].owner !== ME && m.key !== 'need_troops'))) m.done = true; // 已解決或過時的請求自動了結
   for (const k in s.scouts) if (s.scouts[k] <= s.turn) delete s.scouts[k];
   if (!first) {
+    if (s.xmas === 1 && addEvent(s, 'xmas')) s.xmas = 2;
     if (s.suspicion >= 70 && rnd(s) < 0.35) addEvent(s, 'traitor', {}); else if (s.suspicion >= 40 && rnd(s) < 0.3) addEvent(s, 'slander', {});
     for (const n of atWar(s)) if (s.turn - s.nations[n].warSince >= 4 && troops(s, n) < troops(s) * 0.6 && rnd(s) < 0.18) { addEvent(s, 'peace', { nation: n }); break; }
     if (s.scenario !== 'tutorial' || s.turn >= 3) {

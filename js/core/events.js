@@ -8,6 +8,10 @@ const all = (h, k, v) => h.mine().forEach(c => h.mor(c, k, v));
 const anyCity = h => { const l = h.mine(); return l.length ? { city: pick(h, l).id } : null; };
 
 export const EVENTS = {
+  // 聖誕活動（w: 0 不進隨機池；開局帶 xmas 時由 startCouncil 第二季送出一次，兩個選項都是賀禮）
+  xmas: { title: '雪夜狐仙送禮', w: 0, ctx: () => ({}), text: () => '大雪封城的夜裡，一隻戴著紅帽的白狐踏雪來到宮門，放下一只繫著金繩的錦盒便消失在燈影裡。盒中金帛糧券俱全，附箋寫著：「瑞雪兆豐年，願二位同心。」',
+    a: { t: '分贈百姓，共賀佳節', d: '各城溫飽 +6、歸心 +5', fx: (s, c, h) => { all(h, 'warm', 6); all(h, 'loyal', 5); } },
+    b: { t: '收入國庫，以備來年', d: '金 +40，國庫糧 +30', fx: (s, c, h) => { h.gold(40); h.food(30); } } },
   drought: { title: '大旱', w: 10, cond: s => s.turn % 4 === 1 && s.turn > 2, ctx: (s, h) => { const l = h.mine().filter(c => c.water < 2); return l.length ? { city: pick(h, l).id } : null; },
     text: c => `${name(c.city)}一帶赤地千里，秋收恐怕減半。百姓聚於倉前，等朝廷一句話。`,
     a: { t: '開倉賑災', d: '國庫糧 −25；全國溫飽 +6、歸心 +4', fx: (s, c, h) => { h.food(-25); all(h, 'warm', 6); all(h, 'loyal', 4); s.cities[c.city].harvest *= 0.75; } },

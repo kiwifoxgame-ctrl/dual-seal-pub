@@ -1,5 +1,6 @@
 // 水墨淡彩大地圖：靜態底圖快取 + 動態城池、軍隊、炊煙、奏摺標記
 import { CITIES, CITY, ROADS, NATIONS, MAP_W, MAP_H, MEMO, SCENARIOS } from '../core/data.js';
+import { xmasCity } from './xmas.js';
 const KAI = '"DFKai-SB","BiauKai","KaiTi","標楷體",serif', SANS = '"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif';
 let seed = 7;
 const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -141,7 +142,7 @@ export class MapView {
     const box = (f, ...r) => { g.fillStyle = f; g.fillRect(...r); g.strokeRect(...r); }, roof = (ry, w) => { g.fillStyle = col; g.beginPath(); g.moveTo(-w, ry); g.quadraticCurveTo(-w * 0.5, ry - 2, -w * 0.35, ry - 7); g.lineTo(w * 0.35, ry - 7); g.quadraticCurveTo(w * 0.5, ry - 2, w, ry); g.closePath(); g.fill(); g.stroke(); };
     box('#efe4c8', -7, -13, 14, 11); box('#d9c9a3', -19, -2, 38, 13); for (let i = 0; i < 6; i++) box('#d9c9a3', -19 + i * 6.8, -5, 4, 4); g.fillStyle = '#4a4034'; g.beginPath(); g.arc(0, 11, 4.5, Math.PI, 0); g.fill();
     for (let i = 0; i < Math.round(o.wall || 0); i++) { g.fillStyle = '#5c5140'; g.fillRect(-17 + i * 6, 12.5, 4.4, 2.4); }
-    roof(-12, 13); if (c.capital) { box('#efe4c8', -5, -24, 10, 5); roof(-23, 9); } g.restore();
+    roof(-12, 13); if (c.capital) { box('#efe4c8', -5, -24, 10, 5); roof(-23, 9); } xmasCity(g, t, v.capital === c.id, c.capital ? [[-12, 13], [-23, 9]] : [[-12, 13]]); g.restore();
     if (o.siege) { g.strokeStyle = '#b3261e'; g.lineWidth = 2.5; g.setLineDash([4, 4]); g.lineDashOffset = t / 60; ring(g, x, y + 4, 27 * k, 19 * k); g.stroke(); g.setLineDash([]); }
     const ny = y + 31 * k; g.textAlign = 'center'; g.font = `${c.capital ? 'bold ' : ''}${Math.round(Math.max(c.capital ? 19 : 17, (c.capital ? 14 : 12.5) / this.z) * (window.DS_FS || 1))}px ${KAI}`; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(245,236,212,.92)'; g.strokeText(c.name, x, ny); g.fillStyle = '#231d15'; g.fillText(c.name, x, ny);
     if (me && o.warm !== undefined) { g.fillStyle = 'rgba(40,32,22,.35)'; g.fillRect(x - 20, ny + 4, 40, 4); g.fillStyle = mood < 30 ? '#b3261e' : mood < 55 ? '#c98b1b' : '#3f7a4d'; g.fillRect(x - 20, ny + 4, 40 * mood / 100, 4); }
