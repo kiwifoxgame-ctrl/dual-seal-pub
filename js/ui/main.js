@@ -10,7 +10,7 @@ import { Net, api } from './net.js';
 import { Tutorial } from './tutorial.js';
 import { initAudio, setMood, setVol, sfx, vol } from './audio.js';
 import { newsBoot, showNews } from './news.js';
-import { XMAS, xmasBanner } from './xmas.js';
+import { XMAS, xmasBanner, xmasGift } from './xmas.js';
 import { introDue, playIntro } from './intro.js';
 import { cloud, check, errText } from './account.js';
 import { openFeedback, fbCheck, fbOn } from './feedback.js';
@@ -140,7 +140,7 @@ async function acctDo(fn) {
 }
 const val = id => $('#' + id)?.value || '';
 cloud.onChange = () => { if (!$('#menu').hidden && !app.playing) menu(page); };   // 雲端帶回新的存檔：選單重畫
-const opts = () => ({ scenario: pref.scenario, difficulty: pref.difficulty, timed: pref.timed, start: pref.start, xmas: XMAS });
+const opts = () => ({ scenario: pref.scenario, difficulty: pref.difficulty, timed: pref.timed, start: pref.start, xmas: XMAS && xmasGift() });
 async function enter(r) { if (r.error) return app.toast(esc(r.error), 'bad'); history.replaceState(null, '', location.pathname); app.startNet(r); }
 const loadPack = s => { if (!s?.state?.cities) return app.toast('存檔無法讀取', 'bad'); app.startLocal({ state: s.state, ai: s.ai, role: s.role, mode: s.mode }); };
 const ACT = {

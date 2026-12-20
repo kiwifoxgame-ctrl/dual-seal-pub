@@ -7,6 +7,11 @@ export function xmasOn(d = new Date()) {
   return d.getMonth() === 11 && d.getDate() >= 20 && d.getDate() <= 26;
 }
 export const XMAS = typeof document !== 'undefined' && xmasOn();
+// 開局帶賀禮（反饋 #28）：只看真實日期；?xmas=1 強開只換畫面，賀禮只在本機測試網域 localhost 保留給 e2e
+export function xmasGift(d = new Date()) {
+  if (d.getMonth() === 11 && d.getDate() >= 20 && d.getDate() <= 26) return true;
+  try { return location.hostname === 'localhost' && xmasOn(d); } catch { return false; }
+}
 
 // 戴紅帽的白狐徽章（夜空雪點、金框）
 export const FOX = `<svg class="xfox" viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="xf-sky" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#3a4d5c"/><stop offset="1" stop-color="#1b2631"/></radialGradient><clipPath id="xf-c"><circle cx="60" cy="60" r="54"/></clipPath></defs>

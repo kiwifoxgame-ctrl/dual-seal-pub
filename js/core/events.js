@@ -84,3 +84,8 @@ export const EVENTS = {
     b: { t: '放任他們去罵', d: '該軍士氣 +4；猜忌 +6', fx: (s, c, h) => { const a = s.armies[c.army]; if (a) a.morale = Math.min(100, a.morale + 4); h.susp(6); } },
     share: '請相國親臨勞軍（糧 −8，該軍士氣 +15，猜忌 −4）', sfx: (s, c, h) => { h.food(-8); h.susp(-4); const a = s.armies[c.army]; if (a) a.morale = Math.min(100, a.morale + 15); } },
 };
+// 伺服器端聖誕賀禮判斷（反饋 #28）：Fly 上只在活動期才轉 xmas。玩家當地 12/20 00:00–12/26 23:59 換算成 UTC 約 12/19 10:00–12/27 12:00（UTC+14 到 UTC-12）
+export function xmasServerOk(t = Date.now(), live = true) {
+  if (!live) return true; const d = new Date(t), m = d.getUTCMonth(), day = d.getUTCDate(), h = d.getUTCHours();
+  return m === 11 && ((day === 19 && h >= 10) || (day >= 20 && day <= 26) || (day === 27 && h < 12));
+}
