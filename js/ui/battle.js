@@ -4,7 +4,7 @@ import { FW, FH, FORMS, LIMIT } from '../core/tactics.js';
 import { sfx } from './audio.js';
 import { art, sceneKey, SCENE_Y } from './pane.js';
 import { xmasField, xmasWall } from './xmas.js';
-const KAI = '"DFKai-SB","BiauKai","KaiTi","標楷體",serif';
+const KAI = ({ en: '"Palatino Linotype","Book Antiqua",Georgia,', ja: '"Yu Mincho","Hiragino Mincho ProN","MS Mincho",' }[document.documentElement.lang] || '') + '"DFKai-SB","BiauKai","KaiTi","標楷體",serif';
 const GROUND = { plain: ['#b9bd8f', '#8d9a68'], desert: ['#d9bd85', '#c39d5e'], mountain: ['#b3b39c', '#8b8c78'], water: ['#a9bfb4', '#86a39a'] };
 
 export class BattleUI {

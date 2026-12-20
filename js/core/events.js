@@ -1,5 +1,5 @@
 // 事件：cond 觸發條件、ctx 決定對象、a/b 兩個選項；aud 指定只通知其中一方
-import { CITY, GENERALS } from './data.js';
+import { CITY, GENERALS, NATIONS } from './data.js';
 import { HEROES } from './heroes.js';
 const inOffice = s => (s.heroes ? [...s.heroes.chancellor, ...s.heroes.general] : []), away = s => (s.heroes ? Object.keys(HEROES).filter(k => !s.heroes.pool.includes(k) && !inOffice(s).includes(k)) : []);
 const pick = (h, arr) => arr[Math.floor(h.rnd() * arr.length)];
@@ -31,7 +31,7 @@ export const EVENTS = {
   talent: { title: '名將來投', w: 7, cond: s => s.prestige >= 25, ctx: (s, h) => ({ who: pick(h, GENERALS) }), text: c => `${c.who}單騎來奔，自言曾為敵國上將。朝中有人說，此人目光太亮。`,
     a: { t: '委以重任', d: '一支軍隊換由良將統領（能力 5）；有叛變風險', fx: (s, c, h) => { const a = h.myArmies().sort((x, y) => x.skill - y.skill)[0]; if (a) { a.name = c.who; a.skill = 5; a.risky = true; } } },
     b: { t: '厚禮婉拒', d: '金 −10，威望 +4', fx: (s, c, h) => { h.gold(-10); h.pres(4); } } },
-  granary: { title: '敵糧所在', w: 8, cond: (s, h) => h.atWar().length > 0, ctx: (s, h) => ({ nation: pick(h, h.atWar()) }), text: (c, s) => `商人密報：${s.nations[c.nation].name}軍囤糧之處，守備空虛。`,
+  granary: { title: '敵糧所在', w: 8, cond: (s, h) => h.atWar().length > 0, ctx: (s, h) => ({ nation: pick(h, h.atWar()) }), text: (c, s) => `商人密報：${NATIONS[c.nation].name}軍囤糧之處，守備空虛。`,
     a: { t: '輕騎奇襲', d: '將軍出兵：我軍一部損失 1 千；敵國各軍士氣 −20', fx: (s, c, h) => { const a = h.myArmies().sort((x, y) => (y.units.cav || 0) - (x.units.cav || 0))[0]; if (a) { const k = Object.keys(a.units).find(k => a.units[k] > 1); if (k) a.units[k]--; } h.armiesOf(c.nation).forEach(a => a.morale = Math.max(10, a.morale - 20)); h.pres(3); } },
     b: { t: '轉賣給第三國', d: '金 +35', fx: (s, c, h) => h.gold(35) } },
   petition: { title: '降城請願', w: 14, cond: (s, h) => h.mine().some(c => c.occupied), ctx: (s, h) => ({ city: pick(h, h.mine().filter(c => c.occupied)).id }), text: c => `${name(c.city)}父老跪於道旁，請免賦稅三年，以養瘡痍。`,
@@ -53,12 +53,12 @@ export const EVENTS = {
     text: c => `${HEROES[c.wen].name}請減戍卒以省錢糧，${HEROES[c.wu].name}拍案而起：「兵可百年不用，不可一日無備！」滿朝看向兩位重臣。`,
     a: { t: '從文臣之議', d: '金 +25；各軍士氣 −4', fx: (s, c, h) => { h.gold(25); h.myArmies().forEach(a => a.morale = Math.max(5, a.morale - 4)); } }, b: { t: '從武將之議', d: '各軍士氣 +6；金 −15', fx: (s, c, h) => { h.gold(-15); h.myArmies().forEach(a => a.morale = Math.min(100, a.morale + 6)); } } },
   poach: { title: '重金禮聘', w: 5, cond: (s, h) => inOffice(s).length > 0 && h.atWar().length > 0, ctx: (s, h) => (inOffice(s).length && h.atWar().length ? { hero: pick(h, inOffice(s)), nation: pick(h, h.atWar()) } : null),
-    text: (c, s) => `${s.nations[c.nation].name}國遣人夜訪${HEROES[c.hero].name}，許以三倍俸祿。${HEROES[c.hero].name}未應，卻也未逐客。`,
+    text: (c, s) => `${NATIONS[c.nation].name}國遣人夜訪${HEROES[c.hero].name}，許以三倍俸祿。${HEROES[c.hero].name}未應，卻也未逐客。`,
     a: { t: '加俸厚賜，以國士待之', d: '金 −20；威望 +2', fx: (s, c, h) => { h.gold(-20); h.pres(2); } }, b: { t: '去留隨意', d: '半數機會掛冠而去（日後或許再來）', fx: (s, c, h) => { if (h.rnd() < 0.5 && s.heroes) { for (const r of ['chancellor', 'general']) s.heroes[r] = s.heroes[r].filter(k => k !== c.hero); h.log(`${HEROES[c.hero].name}掛冠而去。`); } } } },
   recommend: { title: '名士薦賢', w: 6, cond: s => inOffice(s).length > 0 && away(s).length > 0, ctx: (s, h) => (inOffice(s).length && away(s).length ? { by: pick(h, inOffice(s)), hero: pick(h, away(s)) } : null),
     text: c => `${HEROES[c.by].name}進言：「${HEROES[c.hero].title}${HEROES[c.hero].name}，才十倍於臣，今隱於野。若備禮往聘，必肯出山。」`,
     a: { t: '備禮往聘', d: '金 −15；此人即來都城，可再延攬', fx: (s, c, h) => { h.gold(-15); if (s.heroes && away(s).includes(c.hero)) s.heroes.pool.push(c.hero); } }, b: { t: '容後再議', d: '無事發生', fx: () => {} } },
-  peace: { title: '敵國求和', w: 0, text: (c, s) => `${s.nations[c.nation].name}國遣使求和，願送公主和親，獻金 40。`,
+  peace: { title: '敵國求和', w: 0, text: (c, s) => `${NATIONS[c.nation].name}國遣使求和，願送公主和親，獻金 40。`,
     a: { t: '接受和親', d: '停戰 8 季，關係 +25，金 +40', fx: (s, c, h) => { h.truce(c.nation, 8); h.rel(c.nation, 25); h.gold(40); } },
     b: { t: '拒絕，乘勝追擊', d: '戰爭繼續；各軍士氣 +6，該國關係 −10', fx: (s, c, h) => { h.rel(c.nation, -10); h.myArmies().forEach(a => a.morale = Math.min(100, a.morale + 6)); } } },
   slander: { title: '讒言入耳', w: 0, text: () => '近侍日夜在幼主耳邊低語：「兩位重臣，各有私兵。」幼主已三日不臨朝。',
@@ -75,7 +75,7 @@ export const EVENTS = {
   embezzle: { title: '密報：倉吏虧空', aud: 'chancellor', w: 6, cond: s => s.turn > 2, ctx: () => ({}), text: () => '查帳發現軍糧短少，牽涉到大將軍的舊部。',
     a: { t: '依法嚴辦', d: '糧 +20；猜忌 +5', fx: (s, c, h) => { h.food(20); h.susp(5); } }, b: { t: '按下不表', d: '糧 −10', fx: (s, c, h) => h.food(-10) },
     share: '私下告知大將軍，由他清理門戶（糧 +15，猜忌 −3）', sfx: (s, c, h) => { h.food(15); h.susp(-3); } },
-  bribe: { title: '密報：敵使夜訪', aud: 'general', w: 7, cond: (s, h) => h.atWar().length > 0, ctx: (s, h) => ({ nation: pick(h, h.atWar()) }), text: (c, s) => `${s.nations[c.nation].name}國密使夜入大營，奉上黃金，只求你緩兵一季。`,
+  bribe: { title: '密報：敵使夜訪', aud: 'general', w: 7, cond: (s, h) => h.atWar().length > 0, ctx: (s, h) => ({ nation: pick(h, h.atWar()) }), text: (c, s) => `${NATIONS[c.nation].name}國密使夜入大營，奉上黃金，只求你緩兵一季。`,
     a: { t: '收下充作軍餉', d: '金 +40；若事洩（四成），猜忌 +14', fx: (s, c, h) => { h.gold(40); if (h.rnd() < 0.4) { h.susp(14); h.log('大將軍私會敵使一事傳入宮中，朝野譁然。', 'both'); } } },
     b: { t: '斬使祭旗', d: '各軍士氣 +8；該國關係 −15', fx: (s, c, h) => { h.myArmies().forEach(a => a.morale = Math.min(100, a.morale + 8)); h.rel(c.nation, -15); } },
     share: '縛使送交相國審問（敵軍動向盡知，猜忌 −5）', sfx: (s, c, h) => { h.susp(-5); h.reveal(c.nation); } },

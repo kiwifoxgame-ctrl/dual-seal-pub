@@ -1,7 +1,8 @@
 // 水墨淡彩大地圖：靜態底圖快取 + 動態城池、軍隊、炊煙、奏摺標記
 import { CITIES, CITY, ROADS, NATIONS, MAP_W, MAP_H, MEMO, SCENARIOS } from '../core/data.js';
 import { xmasCity } from './xmas.js';
-const KAI = '"DFKai-SB","BiauKai","KaiTi","標楷體",serif', SANS = '"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif';
+import { tr } from './i18n.js';
+const KAI = ({ en: '"Palatino Linotype","Book Antiqua",Georgia,', ja: '"Yu Mincho","Hiragino Mincho ProN","MS Mincho",' }[document.documentElement.lang] || '') + '"DFKai-SB","BiauKai","KaiTi","標楷體",serif', SANS = '"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif';
 let seed = 7;
 const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 let base = null; const S = 1.5;
@@ -153,7 +154,7 @@ export class MapView {
     const me = a.owner === 'jing', col = me ? '#1e5a41' : NATIONS[a.owner].color, on = this.army === a.id; if (a.order) y += Math.sin(t / 200) * 2; this.tokens.push({ id: a.id, city: a.at, x, y });
     g.strokeStyle = '#3b3328'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - 15, y - 13); g.lineTo(x - 15, y + 20); g.stroke();
     g.fillStyle = col; g.beginPath(); g.moveTo(x - 15, y - 12); g.lineTo(x + 15, y - 12); g.lineTo(x + 11, y); g.lineTo(x + 15, y + 12); g.lineTo(x - 15, y + 12); g.closePath(); g.fill(); g.strokeStyle = on ? '#f2c14e' : 'rgba(255,255,255,.65)'; g.lineWidth = on ? 3 : 1; g.stroke();
-    g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `bold 12px ${KAI}`; g.fillText(me ? a.name[0] : NATIONS[a.owner].name, x - 2, y - 1); g.font = `bold 10px ${SANS}`; g.fillText(a.n == null ? '？' : (a.approx ? '約' : '') + (a.n / 10).toFixed(1), x - 2, y + 10);
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `bold 12px ${KAI}`; g.fillText(me ? [...tr(a.name)][0] : NATIONS[a.owner].name, x - 2, y - 1); g.font = `bold 10px ${SANS}`; g.fillText(a.n == null ? '？' : (a.approx ? '約' : '') + (a.n / 10).toFixed(1), x - 2, y + 10);
     if (me && a.seasons < 1 && !a.core) { g.fillStyle = '#b3261e'; g.beginPath(); g.arc(x + 14, y - 12, 6, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = `bold 9px ${SANS}`; g.fillText('!', x + 14, y - 9); }
   }
 }
