@@ -78,3 +78,35 @@ if (XMAS) {
   const deco = document.createElement('div'); deco.id = 'xdeco'; deco.innerHTML = LANTERN(26, 0) + LANTERN(70, 0.8) + '<i></i>' + LANTERN(70, 0.4) + LANTERN(26, 1.2); document.body.appendChild(deco);
   snow();
 }
+
+// 親征戰場（只改畫面、不動規則；真正的雪天仍由 tactics.js 的 weather 決定）：地上一片片積雪。pr＝戰場座標→畫面座標
+export function xmasField(g, pr, snow) {
+  if (!XMAS) return;
+  const R = n => Math.abs(Math.sin(n) * 43758.5453) % 1; g.save();
+  for (let i = 0; i < 34; i++) {
+    const fx = R(i * 45.17 + 3.1) * 1000, fy = 15 + R(i * 17.31 + 0.7) * 545, n = 3 + (i % 4), base = 14 + R(i * 3.7) * 22;
+    for (let j = 0; j < n; j++) {   // 一片積雪＝幾團淡白交疊，邊緣不規則、不畫高光，免得像雲或水窪
+      const [x, y, k] = pr(fx + (R(i * 9.1 + j * 2.3) - 0.5) * base * 2.6, fy + (R(i * 5.3 + j * 7.7) - 0.5) * base * 0.5), rx = base * k * (0.6 + R(i + j * 1.9) * 0.7), ry = rx * 0.3;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rx); gr.addColorStop(0, `rgba(248,250,250,${snow ? 0.4 : 0.5})`); gr.addColorStop(0.7, 'rgba(244,247,247,.28)'); gr.addColorStop(1, 'rgba(240,244,244,0)');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill();
+    }
+  }
+  g.restore();
+}
+// 城牆一段：垛口與牆頂積雪；城門上方掛兩盞燈籠（x,py＝這段牆頂畫面座標，H＝牆高，k＝透視比例）
+export function xmasWall(g, x, py, H, k, gate, top, t) {
+  if (!XMAS) return;
+  g.save(); g.fillStyle = '#f7f9f9'; g.strokeStyle = 'rgba(90,105,115,.35)'; g.lineWidth = 0.8;
+  const cap = (cx, cy, w) => { g.beginPath(); g.moveTo(cx - w / 2 - 1, cy + 1.5 * k); g.quadraticCurveTo(cx - w / 2, cy - 2.6 * k, cx, cy - 2.8 * k); g.quadraticCurveTo(cx + w / 2, cy - 2.6 * k, cx + w / 2 + 1, cy + 1.5 * k); g.closePath(); g.fill(); g.stroke(); };
+  if (!gate) { cap(x - 7.5 * k, py - H - 6 * k, 9 * k); cap(x + 7.5 * k, py - H - 6 * k, 9 * k); cap(x, py - H, 20 * k); }
+  else if (top) for (const s of [-1, 1]) {
+    const lx = x + s * 26 * k, ly = py - H * 0.8 - 2, a = Math.sin(t / 700 + s) * 0.12; g.save(); g.translate(lx, ly); g.rotate(a); g.scale(k * 1.5, k * 1.5);
+    g.strokeStyle = '#3a2716'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 7); g.stroke();
+    g.fillStyle = '#c9973a'; g.fillRect(-3, 6.5, 6, 2.2);
+    g.fillStyle = '#b3261e'; g.strokeStyle = '#5a1a12'; g.beginPath(); g.ellipse(0, 15, 6.5, 7.5, 0, 0, 7); g.fill(); g.stroke();
+    g.strokeStyle = '#7d1f17'; g.beginPath(); g.moveTo(0, 7.8); g.quadraticCurveTo(-4, 15, 0, 22.2); g.moveTo(0, 7.8); g.quadraticCurveTo(4, 15, 0, 22.2); g.stroke();
+    g.fillStyle = `rgba(255,190,90,${0.35 + 0.2 * Math.sin(t / 320 + s)})`; g.beginPath(); g.ellipse(-1.5, 13.5, 2.4, 3.8, 0, 0, 7); g.fill();
+    g.fillStyle = '#c9973a'; g.fillRect(-3, 22, 6, 2); g.strokeStyle = '#c9973a'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-1.5, 24); g.lineTo(-1.5, 31); g.moveTo(1.5, 24); g.lineTo(1.5, 31); g.stroke(); g.restore();
+  }
+  g.restore();
+}

@@ -1,7 +1,7 @@
 // 全部以 WebAudio 即時合成：古琴（Karplus-Strong）、笛、鼓。無外部音檔
 let ac = null, mus, sfxG, hushed = false, mode = 'calm', next = 0, beat = 0, phrase = [], cur = 5;
 const cache = {}, SC = [50, 52, 55, 57, 59, 62, 64, 67, 69, 71, 74];
-export const vol = { m: 0.5, s: 0.7, ...JSON.parse(localStorage.getItem('ds_vol') || '{}') };
+export const vol = { m: 0.5, s: 0.7 }; try { const o = JSON.parse(localStorage.getItem('ds_vol') || '{}'); for (const k of ['m', 's']) if (Number.isFinite(o?.[k])) vol[k] = Math.min(1, Math.max(0, o[k])); } catch { /* 設定損毀或無痕模式：用預設音量 */ }
 export function initAudio() {
   if (ac) { ac.resume(); return; } try { ac = new AudioContext(); } catch { return; }
   const len = ac.sampleRate * 2, b = ac.createBuffer(2, len, ac.sampleRate), rv = ac.createConvolver(), wet = ac.createGain();
@@ -9,7 +9,7 @@ export function initAudio() {
   rv.buffer = b; wet.gain.value = 0.28; mus = ac.createGain(); sfxG = ac.createGain(); mus.connect(ac.destination); mus.connect(rv); rv.connect(wet).connect(ac.destination); sfxG.connect(ac.destination);
   setVol(); next = ac.currentTime + 0.3; setInterval(sched, 120);
 }
-export function setVol(m = vol.m, s = vol.s) { vol.m = m; vol.s = s; localStorage.setItem('ds_vol', JSON.stringify(vol)); if (ac) { mus.gain.value = hushed ? 0 : m * 0.8; sfxG.gain.value = s; } }
+export function setVol(m = vol.m, s = vol.s) { vol.m = m; vol.s = s; try { localStorage.setItem('ds_vol', JSON.stringify(vol)); } catch { /* 無痕模式 */ } if (ac) { mus.gain.value = hushed ? 0 : m * 0.8; sfxG.gain.value = s; } }
 /** 開場動畫播放中先把配樂關掉（動畫有自己的配樂與旁白），false 時接回來；不動玩家的音量設定 */
 export function hush(on) { hushed = on; if (ac) mus.gain.value = on ? 0 : vol.m * 0.8; }
 export function setMood(m) { if (m !== mode) { mode = m; beat = 0; } }

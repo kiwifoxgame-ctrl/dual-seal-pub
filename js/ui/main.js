@@ -13,11 +13,12 @@ import { newsBoot, showNews } from './news.js';
 import { XMAS, xmasBanner } from './xmas.js';
 import { introDue, playIntro } from './intro.js';
 import { cloud, check, errText } from './account.js';
+import { openFeedback, fbCheck, fbOn } from './feedback.js';
 const $ = s => document.querySelector(s), LS = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); if (/^ds_(save\d|auto|ends)$/.test(k)) cloud.touch(); return true; } catch { return false; } } };
 const pref = { faces: { chancellor: 'f', general: 'm' }, scenario: 'short', difficulty: 'normal', timed: false, role: 'chancellor', persona: 'loyal', clock: true, ...LS.get('ds_pref') };
 const savePref = () => LS.set('ds_pref', pref);
 // 字級：標準 1、大 1.15（預設）、特大 1.3。CSS 用 --fs，地圖城名用 window.DS_FS
-const FS = { 1: '標準', 1.15: '大', 1.3: '特大' }, applyFs = () => { const f = FS[pref.fs] ? +pref.fs : 1.15; pref.fs = f; window.DS_FS = f; document.documentElement.style.setProperty('--fs', f); }, fsPick = (lang = false) => `<div class="fsrow"><span class="lgrp">字級 ${Object.entries(FS).map(([k, t]) => `<button class="slip ${+k === pref.fs ? 'on' : ''}" data-fs="${k}">${t}</button>`).join('')}</span>${lang ? `<span class="lgrp"><span>語言</span>${Object.entries(LANGS).map(([k, t]) => `<button class="slip ${k === LANG ? 'on' : ''}" data-lang="${k}" translate="no" lang="${k === 'zh-CN' ? 'zh-Hans' : 'zh-Hant'}">${t}</button>`).join('')}</span>` : ''}</div>`;
+const FS = { 1: '標準', 1.15: '大', 1.3: '特大' }, applyFs = () => { const f = FS[pref.fs] ? +pref.fs : 1.15; pref.fs = f; window.DS_FS = f; document.documentElement.style.setProperty('--fs', f); }, fsPick = (lang = false) => `<div class="fsrow"><span class="lgrp">字級 ${Object.entries(FS).map(([k, t]) => `<button class="slip ${+k === pref.fs ? 'on' : ''}" data-fs="${k}">${t}</button>`).join('')}</span>${lang ? `<span class="lgrp"><span>語言</span>${Object.entries(LANGS).map(([k, t]) => `<button class="slip ${k === LANG ? 'on' : ''}" data-lang="${k}" translate="no" lang="${k === 'zh-CN' ? 'zh-Hans' : 'zh-Hant'}">${t}</button>`).join('')}</span>${fbOn ? '<button class="slip" data-m="feedback">意見回饋</button>' : ''}` : ''}</div>`;
 applyFs();
 
 const app = {
@@ -26,7 +27,7 @@ const app = {
   face(r) { return `art/${r}_${pref.faces[r]}.${window.DS_ART || 'jpg'}`; },
   async send(role, a) {
     if (!this.can(role)) return; const e = this.net ? (await this.net.act(a)).error : this.host.act(role, a);
-    if (e) { this.toast(esc(e), 'bad'); sfx('bad'); } else { if (a.type === 'stamp') sfx('stamp'); else if (['build', 'recruit', 'gift', 'trade', 'fortify', 'hire', 'marry'].includes(a.type)) sfx('coin'); else if (a.type === 'memo') sfx('memo'); }
+    if (e) { this.toast(esc(e), 'bad'); sfx('bad'); } else { if (this.host && !this.host.s.battle) this.autosave(); if (a.type === 'stamp') sfx('stamp'); else if (['build', 'recruit', 'gift', 'trade', 'fortify', 'hire', 'marry'].includes(a.type)) sfx('coin'); else if (a.type === 'memo') sfx('memo'); }
   },
   // ── 開局 ──
   startLocal({ state, opts, ai = {}, role, mode, tut }) {
@@ -142,6 +143,7 @@ const opts = () => ({ scenario: pref.scenario, difficulty: pref.difficulty, time
 async function enter(r) { if (r.error) return app.toast(esc(r.error), 'bad'); history.replaceState(null, '', location.pathname); app.startNet(r); }
 const loadPack = s => { if (!s?.state?.cities) return app.toast('存檔無法讀取', 'bad'); app.startLocal({ state: s.state, ai: s.ai, role: s.role, mode: s.mode }); };
 const ACT = {
+  feedback: () => openFeedback(),
   account: async () => { if (cloud.signedIn) { acctGo('bound'); page = 'account'; menu('account'); await cloud.sync(); if (page === 'account' && av.mode === 'bound') menu('account'); return; } av.mode = 'load'; av.msg = ''; menu('account'); const on = await cloud.available(); if (page === 'account' && av.mode === 'load') acctGo(on ? 'bind' : 'off'); },
   'a-tab': v => { av.email = val('a-email').trim() || av.email; acctGo(v); },
   'a-send': () => acctDo(async () => { const e = check.email(val('a-email')), p = check.pw(val('a-pw')); av.email = (await cloud.bindRequest(e, p)).email; acctGo('bindCode'); }),
@@ -160,7 +162,7 @@ const ACT = {
   quit: async () => { if (app.net) { if (app.views[app.main]?.over) { api('leave', app.seat); localStorage.removeItem('ds_seat'); } } else if (app.host && !app.host.s.over && !app.host.s.battle) app.autosave(); app.stop(); menu(); }, leave: async () => { if (!(await confirmBox('離席後，此席位將開放給他人，確定嗎？'))) return; await api('leave', app.seat); localStorage.removeItem('ds_seat'); app.stop(); menu(); },
 };
 function dl(t, n) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t])); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
-function pauseMenu(on) { const b = $('#pausebox'); b.hidden = !on; app.pause = on && !app.net; if (!on) return; b.innerHTML = `<div class="sheet small"><h2>歇息</h2><label>樂 <input type="range" min="0" max="1" step="0.05" value="${vol.m}" data-vol="m"></label><label>聲 <input type="range" min="0" max="1" step="0.05" value="${vol.s}" data-vol="s"></label>${app.net ? `<button class="slip" data-m="exportnet">下載連線存檔</button>` : `<div class="pick">${[1, 2, 3].map(i => `<button class="slip" data-m="save" data-v="${i}">存入 ${i}<small>${esc(LS.get('ds_save' + i)?.label || '空')}</small></button>`).join('')}</div><button class="slip" data-m="export">匯出存檔檔案</button>`}${fsPick()}<button class="slip" data-m="quit">${app.net ? '暫離（可重返）' : '存檔並回主選單'}</button>${app.net ? '<button class="slip danger" data-m="leave">離席</button>' : ''}<button class="slip main" data-m="unpause">繼續</button></div>`; }
+function pauseMenu(on) { const b = $('#pausebox'); b.hidden = !on; app.pause = on && !app.net; if (!on) return; b.innerHTML = `<div class="sheet small"><h2>歇息</h2><label>樂 <input type="range" min="0" max="1" step="0.05" value="${vol.m}" data-vol="m"></label><label>聲 <input type="range" min="0" max="1" step="0.05" value="${vol.s}" data-vol="s"></label>${app.net ? `<button class="slip" data-m="exportnet">下載連線存檔</button>` : `<div class="pick">${[1, 2, 3].map(i => `<button class="slip" data-m="save" data-v="${i}">存入 ${i}<small>${esc(LS.get('ds_save' + i)?.label || '空')}</small></button>`).join('')}</div><button class="slip" data-m="export">匯出存檔檔案</button>`}${fsPick()}${fbOn ? '<button class="slip" data-m="feedback">意見回饋</button>' : ''}<button class="slip" data-m="quit">${app.net ? '暫離（可重返）' : '存檔並回主選單'}</button>${app.net ? '<button class="slip danger" data-m="leave">離席</button>' : ''}<button class="slip main" data-m="unpause">繼續</button></div>`; }
 function confirmBox(t) { return new Promise(ok => { const d = document.createElement('div'); d.className = 'modal confirm'; d.innerHTML = `<div class="sheet small"><p>${esc(t)}</p><div class="row"><button class="slip main">應允</button><button class="slip">作罷</button></div></div>`; document.body.append(d); d.querySelectorAll('button').forEach((b, i) => { b.onclick = () => { d.remove(); ok(i === 0); }; }); }); }
 
 addEventListener('pointerdown', initAudio, { capture: true }); addEventListener('keydown', initAudio, { capture: true });
@@ -174,5 +176,5 @@ document.addEventListener('input', e => { if (e.target.dataset.vol) e.target.dat
 document.addEventListener('change', async e => { const k = e.target.dataset.f, f = e.target.files?.[0]; if (!k || !f) return; const t = await f.text(); if (k === 'net') enter(await api('create', { save: t.trim(), role: pref.role })); else { try { loadPack(JSON.parse(t)); } catch { app.toast('存檔無法讀取', 'bad'); } } });
 const cursors = new Cursors(app); let lastDraw = 0;
 function frame(t) { requestAnimationFrame(frame); cursors.frame(t); if (!app.playing || t - lastDraw < 30) return; lastDraw = t; const v = app.views[app.main]; if (!v) return; if (v.battle) { app.bui.draw(v, t); return; } for (const r in app.panes) if (app.views[r]) app.panes[r].map.draw(app.views[r], t, app.panes[r].ui); }
-requestAnimationFrame(frame); menu(); window.DS = app; cloud.sync(); addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !app.playing) cloud.sync(); });
+requestAnimationFrame(frame); menu(); fbCheck.then(on => { if (on && !$('#menu').hidden && page === 'home') menu('home'); }); window.DS = app; cloud.sync(); addEventListener('pagehide', () => { if (app.host && !app.host.s.battle) app.autosave(); }); addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !app.playing) cloud.sync(); });
 const rm = new URLSearchParams(location.search).get('room'); newsBoot(!!rm); if (!rm) setTimeout(bindRemind, 1200); if (rm) { const s = LS.get('ds_seat'); if (s?.code === rm.toUpperCase()) app.startNet(s); else api('join', { code: rm, role: pref.role }).then(enter); }

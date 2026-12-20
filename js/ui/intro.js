@@ -2,6 +2,7 @@
 // 製作工具在 C:\ClaudeWorkSpace\StoryVideo。可以跳過；載不到、播不了、12 秒內沒開始就直接繼續，不會卡住。
 // 看過記在 localStorage ds_intro。自動化測試（navigator.webdriver）預設不播，要測時設 localStorage ds_pop = '1'。
 import { hush } from './audio.js';
+import { LANGS } from './i18n.js';
 const KEY = 'ds_intro';
 /** 這次點按要不要先播開場：還沒看過、這個瀏覽器沒有任何進度、不是受邀進房間 */
 export function introDue(hasProgress) {
@@ -10,10 +11,12 @@ export function introDue(hasProgress) {
 }
 /** 播開場動畫，結束（看完、跳過、播不了）後呼叫 done。要在點按事件裡呼叫，瀏覽器才肯出聲；被擋下時先靜音播。 */
 const TEXT = { 'zh-TW': ['跳過', '點一下開啟聲音', '載入中…'], 'zh-CN': ['跳过', '点一下开启声音', '载入中…'], ja: ['スキップ', 'タップで音声オン', '読み込み中…'], en: ['Skip', 'Tap for sound', 'Loading...'] };
-/** 看哪個語言版本：遊戲還沒有語言設定，先看瀏覽器語言（簡體中文／其他中文／日文，其餘看英文版）；localStorage ds_lang 可指定 */
+/** 看哪個語言版本：localStorage ds_lang（遊戲語言設定）優先；沒設時看瀏覽器語言，但只選遊戲介面已有的語言（i18n.js 的 LANGS），
+ *  否則用繁中——避免介面是中文、開場卻是英文（2026-12-20 反饋 #6／#8）。English／日本語介面做好、加進 LANGS 後自動會選到。 */
 export function introLang() {
   let l = 'zh-TW'; try { const p = localStorage.getItem('ds_lang'); if (TEXT[p]) return p; l = String(navigator.languages?.[0] || navigator.language || l).toLowerCase(); } catch { /* 用預設 */ }
-  return l.startsWith('zh') ? (/cn|sg|my|hans/.test(l) ? 'zh-CN' : 'zh-TW') : l.startsWith('ja') ? 'ja' : 'en';
+  const c = l.startsWith('zh') ? (/cn|sg|my|hans/.test(l) ? 'zh-CN' : 'zh-TW') : l.startsWith('ja') ? 'ja' : 'en';
+  return LANGS[c] ? c : 'zh-TW';
 }
 export function playIntro(done, lang = introLang()) {
   const src = `intro/${lang}.mp4`, [tSkip, tSound, tLoad] = TEXT[lang];

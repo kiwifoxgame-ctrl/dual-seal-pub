@@ -42,6 +42,8 @@ export const cloud = {
   st: get(KEY) || {}, status: '', lastSync: 0, busy: null, again: false, timer: 0, onChange: null,
   get email() { return this.st.email || ''; },
   get signedIn() { return !!(this.st.token && this.st.email); },
+  /** 試玩白名單帳號（伺服器 TRIAL_FULL）：網頁試玩不受試玩內容上限。登出就清掉 */
+  get full() { return this.signedIn && !!this.st.full; },
   keep() { set(KEY, this.st); },
   /** 伺服器有沒有開信箱功能 */
   async available() { try { const r = await call('GET', '/acct/ping'); return r.status === 200 && !!r.body?.mail; } catch { return false; } },
@@ -58,6 +60,7 @@ export const cloud = {
         try { changed = await this.once() || changed; this.status = 'ok'; this.lastSync = Date.now(); }
         catch (e) { this.status = e.message === 'offline' ? 'offline' : e.message === 'signed_out' ? '' : 'error'; this.lastError = e.message; }
       } while (this.again && this.signedIn);
+      if (this.perksChanged) { this.perksChanged = false; changed = true; }
       this.busy = null; if (changed) this.onChange?.();
       return changed;
     })();
@@ -67,7 +70,9 @@ export const cloud = {
     for (let i = 0; i < 4; i++) {
       const r = await call('GET', '/acct/save', undefined, this.st.token);
       if (r.status === 401) { this.st = {}; this.keep(); throw new Error('signed_out'); }   // 在別處改了密碼：這台登出，存檔留著
-      const srv = ok(r), mine = snapshot(), all = merge(mine, srv.data), changed = !same(all, mine);
+      const srv = ok(r), full = !!srv.perks?.full;
+      if (!!this.st.full !== full) { this.st.full = full; this.keep(); this.perksChanged = true; }
+      const mine = snapshot(), all = merge(mine, srv.data), changed = !same(all, mine);
       if (changed) apply(all);
       if (srv.data && same(all, merge(srv.data, null))) return changed;
       const p = await call('PUT', '/acct/save', { baseRev: srv.rev, data: all }, this.st.token);

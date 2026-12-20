@@ -3,6 +3,7 @@ import { NATIONS, UNITS } from '../core/data.js';
 import { FW, FH, FORMS, LIMIT } from '../core/tactics.js';
 import { sfx } from './audio.js';
 import { art, sceneKey, SCENE_Y } from './pane.js';
+import { xmasField, xmasWall } from './xmas.js';
 const KAI = '"DFKai-SB","BiauKai","KaiTi","標楷體",serif';
 const GROUND = { plain: ['#b9bd8f', '#8d9a68'], desert: ['#d9bd85', '#c39d5e'], mountain: ['#b3b39c', '#8b8c78'], water: ['#a9bfb4', '#86a39a'] };
 
@@ -41,6 +42,8 @@ export class BattleUI {
     this.html('.b-c', `<h4>相國・後方支援</h4>${btn('chancellor', { op: 'grain' }, '急調糧草', cd('grain', '糧 12・全軍士氣 +22'), b.cd.grain)}${btn('chancellor', { op: 'sow' }, '離間計', cd('sow', '金 25・敵主力停滯'), b.cd.sow)}${btn('chancellor', { op: 'letter' }, '勸降書', cd('letter', '威望 8・士氣低於 45 者降'), b.cd.letter)}${btn('chancellor', { op: 'comfort' }, '安撫戰區', b.comfort ? '已施行' : '金 15・民心損失減半', b.comfort)}<p>金 ${v.gold}　糧 ${v.food}　威望 ${v.prestige}</p>`);
     const ks = Object.keys(UNITS).filter(k => b.units.some(u => !u.side && u.k === k));
     this.html('.b-g', `<h4>大將軍・臨陣指揮</h4><div class="row">${btn('general', { sel: 'all' }, '全軍')}${ks.map(k => btn('general', { sel: k }, UNITS[k].g)).join('')}</div><div class="row">${Object.entries(FORMS).filter(([k]) => k !== 'none').map(([k, f]) => btn('general', { op: 'form', v: k }, f.name, f.desc, false, b.form[0] === k)).join('')}</div><div class="row">${btn('general', { op: 'charge' }, '擂鼓', cd('charge', '攻速提升'), b.cd.charge)}${btn('general', { op: 'all' }, '進攻', '自行接戰')}${btn('general', { op: 'hold' }, '堅守', '原地禦敵')}${btn('general', { op: 'retreat' }, '收兵', '損失較小')}${btn('general', { op: 'speed', v: b.speed === 2 ? 1 : 2 }, b.speed === 2 ? '二倍速' : '一倍速', '切換')}</div><p>點選或框選我軍，再點地面移動、點敵軍或城門攻擊。</p>`);
+    // 窄螢幕兩塊面板上下疊：相國面板放在將軍面板實際高度之上（兵種多一排時將軍面板會變高，固定 230px 會蓋住）
+    const c = this.root.querySelector('.b-c'), gp = this.root.querySelector('.b-g'), bt = innerWidth <= 820 && gp.offsetHeight ? gp.offsetHeight + 16 + 'px' : ''; if (c.style.bottom !== bt) c.style.bottom = bt;
   }
   /** 遠景：依地形的場景圖（平原雪天換雪景）；還沒載完就先用程式畫的山 */
   backdrop(terrain, snow) { const k = sceneKey(terrain, snow); if (this.bgk !== k) { this.bgk = k; this.bgi = new Image(); this.bgi.src = art('sc_' + k); } return this.bgi.complete && this.bgi.naturalWidth ? this.bgi : null; }
@@ -53,7 +56,8 @@ export class BattleUI {
     if (snow) { g.fillStyle = 'rgba(240,243,243,.55)'; g.fillRect(0, hz, w, h); }
     for (let i = 0; i < (bg ? 0 : 9); i++) { const x = ((i * 0.137 + 0.02) % 1) * w, mh = 50 + (i * 37) % 60, mw = 190 + (i * 53) % 120, gr = g.createLinearGradient(0, hz - mh, 0, hz); gr.addColorStop(0, 'rgba(70,86,84,.5)'); gr.addColorStop(1, 'rgba(120,130,120,.05)'); g.fillStyle = gr; g.beginPath(); g.moveTo(x - mw / 2, hz + 3); g.quadraticCurveTo(x - 20, hz - mh * 1.3, x + 8, hz - mh); g.quadraticCurveTo(x + 40, hz - mh * 0.5, x + mw / 2, hz + 3); g.fill(); }
     g.lineWidth = 1.2; g.strokeStyle = snow ? 'rgba(150,160,160,.4)' : 'rgba(70,80,45,.3)'; for (let i = 0; i < 70; i++) { const [x, y, k] = this.pr((Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1) * 1000, (Math.abs(Math.sin(i * 78.233) * 12543.123) % 1) * 560); g.beginPath(); g.moveTo(x, y); g.lineTo(x - 4 * k, y - 9 * k); g.moveTo(x, y); g.lineTo(x + 4 * k, y - 8 * k); g.stroke(); }
-    const items = b.units.map(u => ({ y: u.y, f: () => this.squad(g, u, t) })); if (b.wall) for (let i = 0; i < 14; i++) items.push({ y: i * 40 + 20, f: () => this.wallSeg(g, b.wall, i * 40) }); items.sort((a, z) => a.y - z.y).forEach(i => i.f());
+    xmasField(g, (x, y) => this.pr(x, y), snow);
+    const items = b.units.map(u => ({ y: u.y, f: () => this.squad(g, u, t) })); if (b.wall) for (let i = 0; i < 14; i++) items.push({ y: i * 40 + 20, f: () => this.wallSeg(g, b.wall, i * 40, t) }); items.sort((a, z) => a.y - z.y).forEach(i => i.f());
     for (const f of b.fx) this.effect(g, f, t);
     if (this.mark && t - this.mark[2] < 500) { const [x, y] = this.pr(this.mark[0], this.mark[1]), q = (t - this.mark[2]) / 500; g.strokeStyle = '#a52a20'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 20 * q + 4, 9 * q + 2, 0, 0, 7); g.stroke(); }
     if (this.box) { const { p, q } = this.box, a = [p[0], p[1], q[0] - p[0], q[1] - p[1]]; g.strokeStyle = '#1e5a41'; g.fillStyle = 'rgba(30,90,65,.15)'; g.lineWidth = 1.5; g.fillRect(...a); g.strokeRect(...a); }
@@ -66,11 +70,12 @@ export class BattleUI {
     const n = f.t === 'arrow' ? 5 : 1; g.strokeStyle = g.fillStyle = '#2c241a'; g.lineWidth = 1.5;
     for (let i = 0; i < n; i++) { const q = Math.min(1, p + i * 0.03), px = x + (x2 - x) * q + i * 5, py = y + (y2 - y) * q - Math.sin(q * Math.PI) * 70 - 16 + i * 4; g.beginPath(); if (n > 1) { g.moveTo(px, py); g.lineTo(px - Math.sign(x2 - x) * 12, py + Math.cos(q * Math.PI) * 6); g.stroke(); } else { g.arc(px, py, 6 * k, 0, 7); g.fill(); } }
   }
-  wallSeg(g, W, y) {
+  wallSeg(g, W, y, t = 0) {
     const gate = y >= 205 && y < 325, [x, py, k] = this.pr(W.x, y), [, py2] = this.pr(W.x, y + 40), H = 46 * k;
     if (gate && W.hp <= 0) { g.fillStyle = 'rgba(60,45,30,.6)'; g.fillRect(x - 12, py2 - 6, 24, 6); return; } const hw = gate ? 8 * k : 10 * k, hh = gate ? H * 0.8 : H;
     g.fillStyle = gate ? '#6b4426' : '#a79a80'; g.fillRect(x - hw, py - hh, hw * 2, py2 - py + hh); g.strokeStyle = gate ? '#2c1d10' : 'rgba(50,42,30,.7)'; g.lineWidth = 1; g.strokeRect(x - hw, py - hh, hw * 2, py2 - py + hh);
     if (!gate) { g.fillStyle = '#8d8067'; g.fillRect(x - 12 * k, py - H - 6 * k, 9 * k, 7 * k); g.fillRect(x + 3 * k, py - H - 6 * k, 9 * k, 7 * k); } else if (y === 280) { const [, gy] = this.pr(W.x, 200); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x - 36, gy - H - 18, 72, 9); g.fillStyle = '#d9862f'; g.fillRect(x - 35, gy - H - 17, 70 * W.hp / W.max, 7); }
+    xmasWall(g, x, py, H, k, gate, y === 240, t);
   }
   squad(g, u, t) {
     const o = this.pos[u.id] ||= { x: u.x, y: u.y }, mv = Math.hypot(u.x - o.x, u.y - o.y) > 1; o.x += (u.x - o.x) * 0.18; o.y += (u.y - o.y) * 0.18;

@@ -9,8 +9,38 @@
 <script>/* 圖片用 webp；瀏覽器解不開時改回 jpg（html 加 nowebp，CSS 背景跟著換） */
 window.DS_ART='webp';(function(){var i=new Image;i.onerror=function(){window.DS_ART='jpg';document.documentElement.classList.add('nowebp')};i.src='data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA=='})();</script>
 <link rel="stylesheet" href="style.css">
+<style>/* 載入畫面（公司標誌＋免責聲明，只在 APP 版由下方腳本建立）：等頁面載完、至少顯示 1 秒後淡出 */
+#boot{position:fixed;inset:0;z-index:95;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;padding:4vh 5vw 12vh;background:radial-gradient(ellipse at 50% 42%,#3a3022 0%,#2a241b 55%,#1a1510 100%);color:#f3e9d0;text-align:center;transition:opacity .45s;user-select:none}
+#boot.out{opacity:0;pointer-events:none}
+#boot img{width:min(30vmin,150px);height:auto;filter:drop-shadow(0 4px 14px #0008)}
+#boot .bt-co{font:700 min(5.4vmin,24px)/1.2 Georgia,"Times New Roman",serif;letter-spacing:.14em;color:#e8d6a6}
+#boot .bt-bar{width:min(36vmin,150px);height:2px;margin-top:1vh;background:#f3e9d01a;border-radius:2px;overflow:hidden}
+#boot .bt-bar i{display:block;width:35%;height:100%;background:#b5851f;border-radius:2px;animation:bootbar 1.1s ease-in-out infinite alternate}
+@keyframes bootbar{from{transform:translateX(-100%)}to{transform:translateX(286%)}}
+#boot .bt-fine{position:absolute;left:0;right:0;bottom:max(2.4vh,10px);padding:0 6vw;font:min(2.9vmin,11.5px)/1.6 "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;color:#f3e9d0;opacity:.42}
+#boot .bt-fine p{margin:0 auto;max-width:780px}
+</style>
 </head>
 <body>
+<script>/* 載入畫面（公司標誌＋免責聲明）只在 APP 版（Capacitor 原生殼：window.Capacitor.isNativePlatform()）顯示；
+   網頁版完全不建立、不下載標誌。語言跟開場動畫一樣（ds_lang → 瀏覽器語言）。
+   瀏覽器要測時設 localStorage ds_boot = '1'（照常淡出）或 'hold'（停住不淡出，截圖用） */
+(function(){var t0=Date.now(),f='',app=false;try{f=localStorage.getItem('ds_boot')||''}catch(e){}
+try{app=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())}catch(e){}
+if(!(f||app&&!navigator.webdriver))return;
+var b=document.createElement('div');b.id='boot';b.setAttribute('translate','no');
+b.innerHTML='<img alt="KiwiFox Culture" width="256" height="256"><div class="bt-co">KiwiFox Culture</div><div class="bt-bar"><i></i></div><div class="bt-fine"><p></p><p>\u00a9 2026 KiwiFox Culture</p></div>';
+document.body.insertBefore(b,document.body.firstChild);
+var T={'zh-TW':'本遊戲內容純屬虛構，與真實人物、團體及事件無關。請注意遊戲時間，避免沉迷。',
+'zh-CN':'本游戏内容纯属虚构，与真实人物、团体及事件无关。请注意游戏时间，避免沉迷。',
+en:'This game is a work of fiction. Any resemblance to real persons, groups or events is coincidental. Please play in moderation.',
+ja:'本ゲームはフィクションであり、実在の人物・団体・事件とは一切関係ありません。プレイ時間に注意し、適度にお楽しみください。'},l='zh-TW';
+try{var p=localStorage.getItem('ds_lang');if(T[p])l=p;else{var n=String((navigator.languages&&navigator.languages[0])||navigator.language||l).toLowerCase();l=n.indexOf('zh')==0?(/cn|sg|my|hans/.test(n)?'zh-CN':'zh-TW'):n.indexOf('ja')==0?'ja':'en'}}catch(e){}
+b.querySelector('.bt-fine p').textContent=T[l];b.lang=l=='zh-TW'?'zh-Hant':l=='zh-CN'?'zh-Hans':l;
+var img=b.querySelector('img');img.onerror=function(){img.onerror=null;img.src='kiwifox_logo_256.png'};img.src=window.DS_ART=='jpg'?'kiwifox_logo_256.png':'kiwifox_logo_256.webp';
+if(f=='hold')return;var done=0,hide=function(){if(done)return;done=1;b.classList.add('out');setTimeout(function(){b.remove()},500)},
+go=function(){setTimeout(hide,Math.max(0,1000-(Date.now()-t0)))};
+if(document.readyState=='complete')go();else window.addEventListener('load',go);setTimeout(hide,10000)})();</script>
 <div id="menu"></div>
 <div id="game" hidden>
   <div id="panes"></div>
