@@ -38,7 +38,7 @@ export function merge(a, b) {
   if (o.slots.ds_auto && (o.slots.ds_auto.at || 0) <= o.autoGone) o.slots.ds_auto = null;
   return o;
 }
-function apply(o) { for (const k of SLOTS) { if (get(k)?.local && packOk(get(k))) continue; if (o.slots[k]) set(k, o.slots[k]); else if (packOk(get(k)) || !get(k)) localStorage.removeItem(k); } set('ds_ends', o.ends); set('ds_deeds', o.deeds); if (o.autoGone) set('ds_auto_gone', o.autoGone); }
+function apply(o) { for (const k of SLOTS) { { const p = get(k); if (p?.local && packOk(p) && !(p.local === 2 && (o.slots[k]?.at || 0) >= (p.at || 0))) continue; } if (o.slots[k]) set(k, o.slots[k]); else if (packOk(get(k)) || !get(k)) localStorage.removeItem(k); } set('ds_ends', o.ends); set('ds_deeds', o.deeds); if (o.autoGone) set('ds_auto_gone', o.autoGone); }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export const cloud = {

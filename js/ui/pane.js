@@ -5,6 +5,7 @@ import { SPOUSE, HOUSE } from '../core/family.js';
 import { HEROES, HIRE, PAY, SLOTS } from '../core/heroes.js';
 import { WORKS, COST, NEED, MAX, FUND, TIRE, crewOk } from '../core/works.js';
 import { sfx } from './audio.js';
+import { showRuler } from './rulers.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const wan = n => (n / 10).toFixed(1);
 const J = o => esc(JSON.stringify(o));
@@ -68,6 +69,7 @@ export class Pane {
     this.app.send('general', { type: 'order', army: this.army, to: h.city, mode: 'assault' });
   }
   doUI(u) {
+    if (u.ruler) return showRuler(u.ruler, this.v.nations);
     if (u.hero) return showHero(u.hero);
     if (u.tab) this.tab = u.tab; if (u.city) { this.city = u.city; this.map.focus(u.city); if (u.go) this.tab = u.go; } if (u.army) { this.army = u.army; const a = this.v.armies[u.army]; if (a) { this.city = a.at; this.map.focus(a.at); } }
     if (u.n) this.n = u.n; if (u.z) this.map.zoom(u.z); if (u.fit) this.map.fitted = false; if (u.memo !== undefined) return this.toggleMemo(); if (u.arrow) { this.ui = { arrow: true }; this.toggleMemo(false); } if (u.cancel) this.ui = {};
@@ -163,7 +165,7 @@ export class Pane {
   p_diplo(v) {
     return `<div class="card"><h4>外交<em>本季使節 ${v.envoys} 名・威望 ${v.prestige}</em></h4><p class="dim">兩位重臣共用使節。威望越高，談判越有利。</p></div>` + Object.values(v.nations).filter(n => n.cities).map(n => {
       const N = NATIONS[n.id], st = n.status, p = (type, t, o) => B({ type: 'propose', p: { type, args: { nation: n.id } } }, t, { cls: 'seal', ...o }), off = !v.envoys;
-      return `<div class="card nation"><img src="art/${n.id}.${window.DS_ART || 'jpg'}" alt=""><div><h4 style="color:${N.color}">${N.full}<em>${N.title}・${n.cities} 城${n.str ? `・兵約 ${wan(n.str)} 萬` : ''}</em></h4><p><b class="st ${st}">${STATUS[st]}${st === 'truce' ? ` ${n.truce} 季` : ''}</b> 關係 ${n.rel}${n.trade ? '・通商中' : ''}${n.embargo ? `・商路斷絕 ${n.embargo} 季` : ''}${n.feud.length ? `・與${n.feud.map(f => NATIONS[f].name).join('、')}交兵` : ''}</p><p class="dim">${N.hint}</p>${st === 'vassal' ? '' : `${meter('臣服之勢', n.vassal, 90)}
+      return `<div class="card nation"><button class="rface" data-ui="${J({ ruler: n.id })}" title="君主小傳"><img src="${art(n.id)}" alt=""><small>${N.ruler}</small></button><div><h4 style="color:${N.color}">${N.full}<em>${N.title}・${n.cities} 城${n.str ? `・兵約 ${wan(n.str)} 萬` : ''}</em></h4><p><b class="st ${st}">${STATUS[st]}${st === 'truce' ? ` ${n.truce} 季` : ''}</b> 關係 ${n.rel}${n.trade ? '・通商中' : ''}${n.embargo ? `・商路斷絕 ${n.embargo} 季` : ''}${n.feud.length ? `・與${n.feud.map(f => NATIONS[f].name).join('、')}交兵` : ''}</p><p class="dim">${N.hint}</p>${st === 'vassal' ? '' : `${meter('臣服之勢', n.vassal, 90)}
         <div class="row">${B({ type: 'gift', nation: n.id }, '朝貢贈禮', { sub: '20 金・關係↑', dis: off || v.gold < 20 })}${B({ type: 'trade', nation: n.id }, n.trade ? '斷絕通商' : '開放通商', { sub: n.trade ? '滿四季後斷，其國大窘' : '關係需達 10', dis: !n.trade && (off || n.rel < 10 || st === 'war') })}${B({ type: 'sow', nation: n.id }, '離間', { sub: '25 金', dis: off || v.gold < 25 })}</div>
         <div class="row">${st === 'war' ? p('peace', '議和', { sub: '20 金' }) : p('war', '宣戰', { sub: ['truce', 'ally'].includes(st) ? '背盟！民心大損' : '' })}${st === 'war' || st === 'ally' ? '' : p('ally', '結盟', { sub: '關係需達 35', dis: n.rel < 35 })}${p('vassal', '勸降稱臣', { sub: `需 90・威望 −10`, dis: v.prestige < 10 })}</div>`}</div></div>`;
     }).join('');
