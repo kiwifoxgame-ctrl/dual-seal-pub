@@ -42,11 +42,12 @@ export function xmasBanner() {
   return XMAS ? `<div class="xbanner">${FOX}<div><b>雪夜賀歲・聖誕限定</b><small>12/20–12/26　期間開新局，第二季會有戴紅帽的白狐仙送來賀禮</small></div></div>` : '';
 }
 
-// 地圖城池（已 translate／scale 到城池座標）：屋頂積雪；國都掛兩盞會晃的燈籠
+// 地圖城池（已 translate／scale 到城池座標）：屋頂積雪；國都掛兩盞會晃的燈籠，城左立一棵聖誕樹、樹下兩盒禮物
 export function xmasCity(g, t, capital, roofs) {
   if (!XMAS) return;
   g.save(); g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 2.6;
   for (const [ry, w] of roofs) { g.beginPath(); g.moveTo(-w * 0.62, ry - 4.2); g.quadraticCurveTo(-w * 0.45, ry - 6.6, -w * 0.33, ry - 7); g.lineTo(w * 0.33, ry - 7); g.quadraticCurveTo(w * 0.45, ry - 6.6, w * 0.62, ry - 4.2); g.stroke(); }
+  if (capital) tree(g, t, -33, 14);
   if (capital) for (const sx of [-15, 15]) {
     const a = Math.sin(t / 650 + sx) * 0.18; g.save(); g.translate(sx, -10); g.rotate(a);
     g.strokeStyle = '#4a3220'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 5); g.stroke();
@@ -54,6 +55,21 @@ export function xmasCity(g, t, capital, roofs) {
     g.fillStyle = `rgba(255,190,90,${0.35 + 0.2 * Math.sin(t / 300 + sx)})`; g.beginPath(); g.ellipse(-1, 9, 1.8, 2.6, 0, 0, 7); g.fill();
     g.fillStyle = '#c9973a'; g.fillRect(-2, 14.6, 4, 1.4); g.restore();
   }
+  g.restore();
+}
+
+// 聖誕樹：墨線＋淡彩；(x, y)＝樹腳
+function tree(g, t, x, y) {
+  g.save(); g.translate(x, y); g.lineJoin = 'round'; g.strokeStyle = '#33402f'; g.lineWidth = 1;
+  g.fillStyle = 'rgba(250,252,252,.9)'; g.beginPath(); g.ellipse(1, 1, 15, 3.6, 0, 0, 7); g.fill();
+  g.fillStyle = '#6b4a2a'; g.fillRect(-1.6, -5, 3.2, 5.5);
+  for (const [b, w, h] of [[-4, 11, 12], [-12, 8.6, 11], [-19.5, 6, 10]]) {
+    g.fillStyle = '#3f6b4c'; g.beginPath(); g.moveTo(0, b - h); g.quadraticCurveTo(w * 0.3, b - h * 0.35, w, b); g.quadraticCurveTo(w * 0.5, b + 1.6, 0, b + 0.6); g.quadraticCurveTo(-w * 0.5, b + 1.6, -w, b); g.quadraticCurveTo(-w * 0.3, b - h * 0.35, 0, b - h); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 1.7; g.beginPath(); g.moveTo(-w * 0.9, b - 0.8); g.quadraticCurveTo(-w * 0.35, b - h * 0.3, -w * 0.12, b - h * 0.7); g.stroke(); g.strokeStyle = '#33402f'; g.lineWidth = 1;
+  }
+  [[-5, -6, 0], [4, -7.5, 1], [0, -11.5, 2], [-3.5, -14.5, 1], [4, -16, 0], [0.5, -21, 2]].forEach(([a, b, c], i) => { g.globalAlpha = 0.72 + 0.28 * Math.sin(t / 420 + i * 1.7); g.fillStyle = ['#c0392b', '#e0a93a', '#f4ead2'][c]; g.beginPath(); g.arc(a, b, 1.5, 0, 7); g.fill(); }); g.globalAlpha = 1;
+  g.fillStyle = '#e8b13c'; g.strokeStyle = '#8a5d12'; g.lineWidth = 0.6; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 1.5 : 3.6; g.lineTo(Math.cos(a) * r, -30.5 + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke();
+  for (const [bx, w, h, c, r] of [[-12, 7, 5.5, '#a52a20', '#e0a93a'], [6.5, 6, 6.5, '#1f6a5a', '#f1dfb0']]) { g.fillStyle = c; g.strokeStyle = '#33281c'; g.lineWidth = 0.7; g.fillRect(bx, 2 - h, w, h); g.strokeRect(bx, 2 - h, w, h); g.fillStyle = r; g.fillRect(bx + w / 2 - 0.7, 2 - h, 1.4, h); g.fillRect(bx, 1.4 - h / 2, w, 1.2); g.beginPath(); g.ellipse(bx + w / 2 - 1.5, 1.2 - h, 1.5, 0.9, 0.5, 0, 7); g.ellipse(bx + w / 2 + 1.5, 1.2 - h, 1.5, 0.9, -0.5, 0, 7); g.fill(); }
   g.restore();
 }
 
