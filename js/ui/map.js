@@ -2,6 +2,7 @@
 import { CITIES, CITY, ROADS, NATIONS, MAP_W, MAP_H, MEMO, SCENARIOS } from '../core/data.js';
 import { xmasCity } from './xmas.js';
 import { tr } from './i18n.js';
+import { WORKS } from '../core/works.js';
 const KAI = ({ en: '"Palatino Linotype","Book Antiqua",Georgia,', ja: '"Yu Mincho","Hiragino Mincho ProN","MS Mincho",' }[document.documentElement.lang] || '') + '"DFKai-SB","BiauKai","KaiTi","標楷體",serif', SANS = '"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif';
 let seed = 7;
 const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -148,7 +149,8 @@ export class MapView {
     const ny = y + 31 * k; g.textAlign = 'center'; g.font = `${c.capital ? 'bold ' : ''}${Math.round(Math.max(c.capital ? 19 : 17, (c.capital ? 14 : 12.5) / this.z) * (window.DS_FS || 1))}px ${KAI}`; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(245,236,212,.92)'; g.strokeText(c.name, x, ny); g.fillStyle = '#231d15'; g.fillText(c.name, x, ny);
     if (me && o.warm !== undefined) { g.fillStyle = 'rgba(40,32,22,.35)'; g.fillRect(x - 20, ny + 4, 40, 4); g.fillStyle = mood < 30 ? '#b3261e' : mood < 55 ? '#c98b1b' : '#3f7a4d'; g.fillRect(x - 20, ny + 4, 40 * mood / 100, 4); }
     const tags = []; if (v.capital === c.id) tags.push(['都', '#7d1f17']); if (o.occupied) tags.push(['附', '#8a6414']); if (o.bandits) tags.push(['匪', '#5b2b73']); if (o.revolt) tags.push(['亂', '#b3261e']);
-    tags.forEach((q, i) => { const tx = x + (i - (tags.length - 1) / 2) * 18; g.fillStyle = q[1]; g.fillRect(tx - 8, ny + 10, 16, 16); g.fillStyle = '#fff'; g.font = `bold 12px ${KAI}`; g.fillText(q[0], tx, ny + 22); });
+    if (v.capital === c.id && v.works) { for (const k of v.works.done) tags.push([WORKS[k].mark, '#4c6073']); if (v.works.cur) tags.push(['工', '#a8741a']); } // 大工：落成的與施工中的標在國都
+    if (tags.length) { g.font = `bold 12px ${KAI}`; const ws = tags.map(q => Math.max(16, g.measureText(q[0]).width + 6)); let tx = x - (ws.reduce((a, b) => a + b, 0) + (tags.length - 1) * 2) / 2; tags.forEach((q, i) => { g.fillStyle = q[1]; g.fillRect(tx, ny + 10, ws[i], 16); g.fillStyle = '#fff'; g.fillText(q[0], tx + ws[i] / 2, ny + 22); tx += ws[i] + 2; }); }
   }
   token(g, a, x, y, t) {
     const me = a.owner === 'jing', col = me ? '#1e5a41' : NATIONS[a.owner].color, on = this.army === a.id; if (a.order) y += Math.sin(t / 200) * 2; this.tokens.push({ id: a.id, city: a.at, x, y });

@@ -1,6 +1,7 @@
 // 信箱帳號＋雲端存檔（選用）。沒綁信箱就完全不連線，存檔只在這個瀏覽器。
 // 綁定或登入後：三個存檔欄位、自動存檔、結局蒐集會備份到伺服器（/acct/*），別的裝置用信箱＋密碼登入就拿得到。
 // 兩邊都有存檔時不是整包覆蓋，而是逐欄位留比較新的那一份，結局取聯集。
+import { packOk } from './savesig.js';
 const BASE = (window.DS_API || '').replace(/\/$/, ''), KEY = 'ds_acct', SLOTS = ['ds_save1', 'ds_save2', 'ds_save3', 'ds_auto'];
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const ERR = {
@@ -27,7 +28,7 @@ async function call(method, path, body, token, ms = 10000) {
 const ok = r => { if (r.status === 200) return r.body; throw new Error(r.body?.error || String(r.status)); };
 
 /** 本機要備份的東西 */
-function snapshot() { const o = { v: 1, slots: {}, ends: get('ds_ends') || [], autoGone: get('ds_auto_gone') || 0 }; for (const k of SLOTS) o.slots[k] = get(k); return o; }
+function snapshot() { const o = { v: 1, slots: {}, ends: get('ds_ends') || [], autoGone: get('ds_auto_gone') || 0 }; for (const k of SLOTS) { const p = get(k); o.slots[k] = packOk(p) ? p : null; } return o; } // 內容被改過的存檔不上傳
 /** 逐欄位留新的；自動存檔若在更晚的時間被結局清掉就不復活。回傳合併結果 */
 export function merge(a, b) {
   const o = { v: 1, slots: {}, ends: [...new Set([...(a?.ends || []), ...(b?.ends || [])])].sort(), autoGone: Math.max(a?.autoGone || 0, b?.autoGone || 0) };
@@ -35,7 +36,7 @@ export function merge(a, b) {
   if (o.slots.ds_auto && (o.slots.ds_auto.at || 0) <= o.autoGone) o.slots.ds_auto = null;
   return o;
 }
-function apply(o) { for (const k of SLOTS) { if (o.slots[k]) set(k, o.slots[k]); else localStorage.removeItem(k); } set('ds_ends', o.ends); if (o.autoGone) set('ds_auto_gone', o.autoGone); }
+function apply(o) { for (const k of SLOTS) { if (o.slots[k]) set(k, o.slots[k]); else if (packOk(get(k)) || !get(k)) localStorage.removeItem(k); } set('ds_ends', o.ends); if (o.autoGone) set('ds_auto_gone', o.autoGone); }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export const cloud = {

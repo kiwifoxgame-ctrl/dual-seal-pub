@@ -161,3 +161,9 @@ html.lang-en table.list th,html.lang-en table.list td{overflow-wrap:normal;word-
 html.lang-en .local #gauge .date b{white-space:normal;font-size:16px;line-height:1.15}
 @media(max-width:820px){html.lang-en .side nav button{font-size:calc(11px*var(--fs));padding:6px 2px}}
 .card h3,.card h4{display:flow-root} /* 右側小字（地形・人口・民心）換行時不蓋到下面的數值條 */
+/* 大工 */
+.work .steps6{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0}.steps6 i{height:10px;border-radius:2px;background:#b8a47944;border:1px solid var(--line)}.steps6 i.on{background:linear-gradient(#d9a441,#a8741a);border-color:#7d5412}
+.built{display:flex;flex-wrap:wrap;gap:4px 12px}.built u.t{margin:0 5px 0 0}.tagkey{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:calc(12.5px*var(--fs))}.tagkey u.t{margin:0 5px 0 0}.tagkey i{font-style:normal}
+.workdone{position:fixed;inset:0;z-index:65;display:grid;place-items:center;background:#120d08b0;animation:workin .5s ease-out;cursor:pointer}.workdone figure{margin:16px;width:min(620px,92vw);background:var(--paper,#f1e6cb);border:3px double #a8741a;border-radius:6px;box-shadow:0 14px 50px #000a;overflow:hidden;text-align:center}.workdone .pic{height:min(260px,34vh);background-size:cover}.workdone figcaption{padding:12px 20px 18px}.workdone small{color:#8a5a12;font:700 calc(14px*var(--fs)) var(--kai);letter-spacing:.2em}.workdone h2{font:700 calc(34px*var(--fs))/1.25 var(--kai);margin:2px 0 6px}.workdone p{margin:4px 0}.workdone .fx{color:#2f6b46;font-weight:700}
+@media(max-width:480px){.workdone .pic{background-size:auto 140%}}
+@keyframes workin{from{opacity:0;transform:scale(1.03)}}

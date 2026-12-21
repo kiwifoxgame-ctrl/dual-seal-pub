@@ -4,6 +4,7 @@ import { ADJ, CITY, MEMO, UNITS, other } from './data.js';
 import { total, armyPower, cityDefense, sumUnits, surround } from './combat.js';
 import { isAdult, guardian, unionReady } from './family.js';
 import { HEROES, SLOTS } from './heroes.js';
+import { NEED, FUND, crewOk, workIs, workReady } from './works.js';
 const ME = 'jing';
 
 const say = (s, r, o) => { if (!(o.key && s.memos.some(m => m.by === r && m.key === o.key && m.city === (o.city || null) && (m.req ? !m.done : s.turn - m.t < 3) && s.turn - m.t < 4)) && !s.memos.some(m => m.by === r && m.t === s.turn && m.key === (o.key || null) && m.city === (o.city || null) && (o.text || '') === m.text)) act(s, r, { type: 'memo', ...o }); };
@@ -56,18 +57,19 @@ function judge(s, p, role, persona) {
     case 'war': return warReady(s, a.nation, { loyal: 0.6, cautious: 1.25, bold: 0.5 }[persona]);
     case 'peace': return persona !== 'bold' || troops(s) < troops(s, a.nation);
     case 'mobilize': return persona === 'bold' ? m > 45 : persona === 'loyal' ? m > 50 : m > 62 && atWar(s).length > 0;
-    case 'reform': return persona !== 'cautious' || s.gold > 100; case 'vassal': return vassalScore(s, a.nation) >= VASSAL_NEED; case 'capital': return persona === 'loyal';
+    case 'reform': return persona !== 'cautious' || s.gold > 100; case 'vassal': return vassalScore(s, a.nation) >= VASSAL_NEED; case 'capital': return persona === 'loyal'; case 'work': return persona !== 'cautious' || s.gold > 80;
     case 'policy': { const best = s.gold >= 45 && s.food >= 25 ? 'huairou' : 'junguan'; const human = p.stamps[other(role)]; return human ? a.key !== 'qianmin' || persona === 'loyal' : a.key === best; }
     case 'captive': return p.stamps[other(role)] ? a.key !== 'execute' || persona !== 'cautious' : a.key === 'recruit'; default: return true;
   }
 }
-function why(s, p) { return { war: '糧未足、兵未精，此時開戰恐非良機。', mobilize: '民力已疲，不宜總動員。', reform: '國庫不豐，變法宜緩。', vassal: '威勢未至，徒招其辱。', peace: '敵勢將頹，正當一鼓作氣！', policy: '我以為另有善策。', captive: '殺降不祥，請三思。', capital: '遷都動搖國本。' }[p.type] || '容後再議。'; }
+function why(s, p) { return { war: '糧未足、兵未精，此時開戰恐非良機。', mobilize: '民力已疲，不宜總動員。', reform: '國庫不豐，變法宜緩。', work: '國庫不豐，大工宜緩。', vassal: '威勢未至，徒招其辱。', peace: '敵勢將頹，正當一鼓作氣！', policy: '我以為另有善策。', captive: '殺降不祥，請三思。', capital: '遷都動搖國本。' }[p.type] || '容後再議。'; }
 function suggest(s, role, persona) { // 主動提案
   if (s.proposals.filter(p => p.by === role).length) return;
   if (s.unified) return;
   const ns = Object.keys(s.nations).filter(n => alive(s, n) && s.nations[n].status !== 'vassal'), can = (type, args) => !act(s, role, { type: 'propose', p: { type, args } });
   for (const n of ns) if (vassalScore(s, n) >= VASSAL_NEED + 2 && s.prestige >= 10 && can('vassal', { nation: n })) return;
   if (role === 'chancellor' && !s.reformCd && s.gold > 150) { const want = atWar(s).length ? 'tuntian' : 'juntian'; if (s.reform === 'jiufa' && can('reform', { key: want })) return; }
+  if (role === 'chancellor' && s.turn >= 4 && s.gold > 110 && s.food > troops(s)) { const k = [atWar(s).length ? 'wall' : 'academy', 'canal', 'altar', 'academy', 'wall'].find(k => !workIs(s, k)); if (workReady(s, k) && can('work', { key: k })) return; } // 大工：府庫充盈才提
   for (const n of ns) { const N = s.nations[n]; if (N.status === 'war' && persona !== 'bold' && troops(s) < troops(s, n) * 0.6 && s.gold > 40 && s.turn - N.warSince >= 3 && can('peace', { nation: n })) return; if (['peace', 'truce'].includes(N.status) && N.rel >= 40 && persona !== 'bold' && can('ally', { nation: n })) return; }
   const reach = ns.filter(n => ['peace'].includes(s.nations[n].status) && s.nations[n].rel < 30 && mine(s).some(c => ADJ[c.id].some(e => s.cities[e.to]?.owner === n))).sort((a, b) => troops(s, a) - troops(s, b)), k = { loyal: 1.0, cautious: 1.4, bold: 0.8 }[persona];
   if (atWar(s).length === 0 && reach.length && s.turn >= 3 && warReady(s, reach[0], k) && season(s) !== 3) can('war', { nation: reach[0] });
@@ -90,6 +92,7 @@ function chancellor(s, persona) {
   for (const c of mine(s)) { if (c.occupied && !c.pacify && s.gold > 20) A({ type: 'pacify', city: c.id }); if ((c.warm < 34 || c.revolt || (c.grain < c.pop * 0.04 && season(s) !== 2)) && s.food > troops(s) * 0.5 + 12) A({ type: 'relief', city: c.id }); if (c.occupied && !armiesAt(s, c.id).length) say(s, 'chancellor', { key: 'garrison', city: c.id }); else if (c.bandits) say(s, 'chancellor', { key: 'bandit', city: c.id }); }
   const want = []; if (m < 60 || mine(s).some(c => c.occupied)) want.push('keju'); want.push(s.food < yearFood || starving ? 'quannong' : 'junshu'); if (mine(s).filter(c => c.order < 35).length > 1) want.unshift('baojia'); const w2 = want.slice(0, 2); if (s.gold > 30) { for (const e of [...s.edicts]) if (!w2.includes(e)) A({ type: 'edict', v: e }); for (const e of w2) if (!s.edicts.includes(e)) A({ type: 'edict', v: e }); }
   if (m < 52 && !s.amnestyCd) A({ type: 'amnesty' });
+  const wk = s.works?.cur; if (wk && wk.p < NEED && s.gold > FUND.gold + (wk.labor === s.turn ? 15 : 40) && s.food > troops(s) * 0.6 + FUND.food) A({ type: 'fund' }); // 大將軍已出力就優先配合
   const reserve = war ? 45 : 25, jobs = []; for (const c of mine(s)) { if (c.built || c.occupied || c.revolt) continue; for (const w of ['farm', 'market', 'water', 'town']) { const cost = buildCost(c, w); let v = w === 'farm' ? c.pop * 0.66 * 0.18 * (s.food < yearFood * 1.2 ? 1.6 : 0.8) : w === 'market' ? 18 * (s.food < yearFood * 0.8 ? 0.6 : 1.1) : w === 'water' ? c.pop * 0.06 : c.pop * 0.05; jobs.push([v / cost, c.id, w, cost]); } } jobs.sort((a, b) => b[0] - a[0]);
   for (const [, city, what, cost] of jobs) if (s.gold - cost > reserve) A({ type: 'build', city, what });
   if (s.gold > 90 && s.food > troops(s)) { const c = mine(s).filter(c => !c.occupied && !c.settled).sort((a, b) => a.pop / a.pop0 - b.pop / b.pop0)[0]; if (c) A({ type: 'settle', city: c.id }); }
@@ -124,6 +127,7 @@ function general(s, persona) {
   if (front.length) for (const a of free) if (!done.has(a.id)) { const t = front[0]; A({ type: 'cancel', army: a.id }); if (a.at !== t) A({ type: 'order', army: a.id, to: t }); }
   if (s.gold > 70) for (const id of front.slice(0, 2)) if (s.gold - wallCost(s.cities[id]) > 45 && s.cities[id].wall < 4) A({ type: 'fortify', city: id });
   if (war.length && s.gold > 60 && !Object.keys(s.scouts).length) { const n = war[0], c = Object.values(s.cities).find(c => c.owner === n && ADJ[c.id].some(e => s.cities[e.to]?.owner === ME)); if (c) A({ type: 'scout', city: c.id }); }
+  { const wk = s.works?.cur, a = wk && wk.p < NEED && my().filter(a => crewOk(a) && inCore(s, a) && a.morale >= (wk.fund === s.turn ? 50 : 60) && !threat(a.at)).sort((x, y) => y.morale - x.morale)[0]; if (a) A({ type: 'labor', army: a.id }); } // 大工：派後方士氣最高的一軍助役
   if (war.length) { const t = front.map(id => [id, threat(id) - armiesAt(s, id).reduce((x, a) => x + total(a), 0)]).sort((a, b) => b[1] - a[1])[0]; if (t && t[1] > 8) say(s, 'general', { key: 'enemy', city: t[0] }); }
 }
 function battleAI(s, role) {

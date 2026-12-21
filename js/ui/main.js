@@ -2,7 +2,7 @@
 import { LANG, LANGS, HTML_LANG, setLang, trDom } from './i18n.js'; // 要最先載入：zh-CN 時從第一個畫面就轉簡體
 import { SCENARIOS, DIFFICULTY, PERSONA, ENDINGS, ROLE, CITY, startSpots, NATIONS as NAT_ } from '../core/data.js';
 import { GameHost } from '../core/host.js';
-import { Pane, esc } from './pane.js';
+import { Pane, esc, workFX } from './pane.js';
 import { courtHTML, gaugeHTML } from './court.js';
 import { BattleUI } from './battle.js';
 import { Cursors } from './input.js';
@@ -12,6 +12,7 @@ import { initAudio, setMood, setVol, sfx, vol } from './audio.js';
 import { newsBoot, showNews } from './news.js';
 import { XMAS, xmasBanner, xmasGift } from './xmas.js';
 import { introDue, playIntro } from './intro.js';
+import { signPack, packOk } from './savesig.js';
 import { cloud, check, errText } from './account.js';
 import { openFeedback, fbCheck, fbOn } from './feedback.js';
 const $ = s => document.querySelector(s), LS = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); if (/^ds_(save\d|auto|ends)$/.test(k)) cloud.touch(); return true; } catch { return false; } } };
@@ -27,7 +28,7 @@ const app = {
   face(r) { return `art/${r}_${pref.faces[r]}.${window.DS_ART || 'jpg'}`; },
   async send(role, a) {
     if (!this.can(role)) return; const e = this.net ? (await this.net.act(a)).error : this.host.act(role, a);
-    if (e) { this.toast(esc(e), 'bad'); sfx('bad'); } else { if (this.host && !this.host.s.battle) this.autosave(); if (a.type === 'stamp') sfx('stamp'); else if (['build', 'recruit', 'gift', 'trade', 'fortify', 'hire', 'marry'].includes(a.type)) sfx('coin'); else if (a.type === 'memo') sfx('memo'); }
+    if (e) { this.toast(esc(e), 'bad'); sfx('bad'); } else { if (this.host && !this.host.s.battle) this.autosave(); if (a.type === 'stamp') sfx('stamp'); else if (['build', 'recruit', 'gift', 'trade', 'fortify', 'hire', 'marry', 'fund', 'labor'].includes(a.type)) sfx('coin'); else if (a.type === 'memo') sfx('memo'); }
   },
   // ── 開局 ──
   startLocal({ state, opts, ai = {}, role, mode, tut }) {
@@ -59,6 +60,7 @@ const app = {
     if (v.lastSeal && v.lastSeal.n !== this.seen.seal) { if (this.seen.seal !== undefined || v.lastSeal.n === 1) this.sealFX(v.lastSeal); this.seen.seal = v.lastSeal.n; } else this.seen.seal ??= 0;
     if (v.battleReport && v.battleReport.n !== this.seen.br) { if (this.seen.br !== undefined || v.battleReport.n === 1) { const r = v.battleReport, won = r.me === 'att' ? r.result === 'win' : r.result === 'repelled'; this.toast(`<b>${CITY[r.city].name}之戰・${won ? '勝' : r.result === 'hold' ? '相持' : '敗'}</b><br>我損 ${r.us} 萬，${r.foe}軍損 ${r.th} 萬`, won ? 'good' : r.result === 'hold' ? '' : 'bad'); sfx(won ? 'good' : 'bad'); } this.seen.br = v.battleReport.n; } else this.seen.br ??= 0;
     const m = v.memos.at(-1); if (m && m.id !== this.seen.memo) { if (this.seen.memo !== undefined && m.by !== this.main && this.mode !== 'local') { this.toast(`<b>${ROLE[m.by]}奏摺</b><br>${memoText(m)}`, 'zou'); sfx('memo'); } this.seen.memo = m.id; } else this.seen.memo ??= null;
+    const w = v.works; if (w) { if (this.seen.work !== undefined && w.n > this.seen.work) workFX(w.done.at(-1)); this.seen.work = w.n; }
     this.tut?.check(); if (v.over) this.ending(v);
   },
   waitBar() { const b = $('#wait'); if (this.mode !== 'online' || !this.meta) { b.hidden = true; return; } const o = this.main === 'general' ? 'chancellor' : 'general', s = this.meta.seats[o]; b.hidden = s.online; const h = `<b>${s.taken ? `${ROLE[o]}已離線` : `等候${ROLE[o]}入朝`}</b>　房號 <code>${esc(this.meta.code)}</code>${LOCAL && lan[0] && !s.taken ? ` 區網好友請開 <code class="url">${esc(invite())}</code>` : ''} <button class="slip" data-m="copy">複製邀請連結</button>${s.ai ? `<span>AI（${PERSONA[s.ai].name}）暫代中</span>` : Object.entries(PERSONA).map(([k, p]) => `<button class="slip" data-m="ai" data-v="${k}">由${p.name} AI 暫代</button>`).join('')}`; if (b._h !== h) { b.innerHTML = h; b._h = h; } },
@@ -69,7 +71,7 @@ const app = {
   toast(h, k = '') { const t = document.createElement('div'); t.className = 'toast ' + k; t.innerHTML = h; $('#toasts').append(t); setTimeout(() => t.classList.add('out'), 3600); setTimeout(() => t.remove(), 4200); while ($('#toasts').children.length > 5) $('#toasts').firstChild.remove(); },
   sealFX(l) { const d = document.createElement('div'); d.className = 'sealfx ' + (l.forced ? 'forced' : ''); d.innerHTML = `<div class="silk"><h2>${esc(l.name)}</h2><p>${l.forced ? '一璽獨斷' : '雙璽合印，方為國令'}</p><span class="big chancellor">文</span><span class="big general">武</span></div>`; document.body.append(d); setTimeout(() => sfx('stamp'), 380); if (!l.forced) setTimeout(() => sfx('stamp'), 820); setTimeout(() => d.remove(), 2600); },
   autosave() { if (!this.host || this.host.s.over) return; LS.set('ds_auto', this.pack()); },
-  pack() { const v = this.views[this.main]; return { at: Date.now(), mode: this.mode, role: this.main, ai: this.host.ai, label: `${SCENARIOS[v.scenario].name}・${v.date}・${this.mode === 'local' ? '同屏雙人' : '單人・' + ROLE[this.main]}`, state: this.host.s }; },
+  pack() { const v = this.views[this.main]; return signPack({ at: Date.now(), mode: this.mode, role: this.main, ai: this.host.ai, label: `${SCENARIOS[v.scenario].name}・${v.date}・${this.mode === 'local' ? '同屏雙人' : '單人・' + ROLE[this.main]}`, state: this.host.s }); },
   ending(v) {
     const e = $('#ending'); if (!e.hidden) return; e.hidden = false; $('#toasts').innerHTML = ''; this.court(false); const E = ENDINGS[v.over.ending], s = v.stats, a = v.autoCount, h = v.history; setMood('calm'); sfx(E.fail ? 'bad' : 'good'); if (!this.net) { localStorage.removeItem('ds_auto'); LS.set('ds_auto_gone', Date.now()); cloud.touch(); } if (!E.fail) { const u = LS.get('ds_ends') || []; if (!u.includes(v.over.ending)) LS.set('ds_ends', [...u, v.over.ending]); }
     e.style.backgroundImage = `url(art/${E.art}.${window.DS_ART || 'jpg'})`; e.innerHTML = `<div class="end-in ${E.fail ? 'fail' : ''}"><small>${E.fail ? '國祚終' : '天下一統'}・歷時 ${v.turn + 1} 季</small><h1>${E.name}</h1><p>${E.text}</p><table><tr><td>最終民心</td><td>${Math.round(v.morale)}%</td><td>君臣猜忌</td><td>${v.suspicion}</td></tr><tr><td>歷戰／獲勝</td><td>${s.battles}／${s.wins}</td><td>攻取城池</td><td>${s.captured}</td></tr><tr><td>臣服之國</td><td>${s.vassals}</td><td>雙璽合印</td><td>${s.stamps} 次</td></tr><tr><td>相國專斷</td><td>${a.chancellor} 次</td><td>將軍專斷</td><td>${a.general} 次</td></tr><tr><td>民心最低</td><td>${Math.min(...h.map(x => x.morale), Math.round(v.morale))}%</td><td>兵力最盛</td><td>${(Math.max(...h.map(x => x.troops), 0) / 10).toFixed(1)} 萬</td></tr></table><button class="slip main" data-m="quit">回到主選單</button></div>`;
@@ -142,7 +144,7 @@ const val = id => $('#' + id)?.value || '';
 cloud.onChange = () => { if (!$('#menu').hidden && !app.playing) menu(page); };   // 雲端帶回新的存檔：選單重畫
 const opts = () => ({ scenario: pref.scenario, difficulty: pref.difficulty, timed: pref.timed, start: pref.start, xmas: XMAS && xmasGift() });
 async function enter(r) { if (r.error) return app.toast(esc(r.error), 'bad'); history.replaceState(null, '', location.pathname); app.startNet(r); }
-const loadPack = s => { if (!s?.state?.cities) return app.toast('存檔無法讀取', 'bad'); app.startLocal({ state: s.state, ai: s.ai, role: s.role, mode: s.mode }); };
+const loadPack = s => { if (!s?.state?.cities) return app.toast('存檔無法讀取', 'bad'); if (!packOk(s)) return app.toast('存檔內容被改動過，無法讀取', 'bad'); app.startLocal({ state: s.state, ai: s.ai, role: s.role, mode: s.mode }); };
 const ACT = {
   feedback: () => openFeedback(),
   account: async () => { if (cloud.signedIn) { acctGo('bound'); page = 'account'; menu('account'); await cloud.sync(); if (page === 'account' && av.mode === 'bound') menu('account'); return; } av.mode = 'load'; av.msg = ''; menu('account'); const on = await cloud.available(); if (page === 'account' && av.mode === 'load') acctGo(on ? 'bind' : 'off'); },
