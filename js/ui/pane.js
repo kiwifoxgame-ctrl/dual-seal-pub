@@ -29,10 +29,12 @@ function showHero(k) {
   d.innerHTML = `<figure class="${X.side}"><img src="${art('h_' + k)}" alt=""><figcaption><b>${X.name}</b><em>${X.title}</em><p>${X.desc}</p><p class="dim">「${X.say}」</p></figcaption></figure>`;
   d.addEventListener('click', () => d.remove()); document.body.append(d);
 }
+/** 大工插圖（wk_<鍵>）與取景高度 */
+const WK_Y = { canal: 0.8, wall: 0.55, academy: 0.68, altar: 0.62 }, workPic = k => `background-image:url(${art('wk_' + k)});background-position:center ${WK_Y[k] * 100}%`;
 /** 大工落成：全畫面賀圖，數秒後自動收起 */
 export function workFX(k) {
   const X = WORKS[k]; if (!X) return; document.querySelector('.workdone')?.remove(); const d = document.createElement('div'); d.className = 'workdone';
-  d.innerHTML = `<figure><div class="pic" style="background-image:url(${art('sc_' + X.scene)});background-position:center ${SCENE_Y[X.scene] * 100}%"></div><figcaption><small>大工落成</small><h2>${X.name}</h2><p>${X.done}</p><p class="fx">${X.desc}</p></figcaption></figure>`;
+  d.innerHTML = `<figure><div class="pic" style="${workPic(k)}"></div><figcaption><small>大工落成</small><h2>${X.name}</h2><p>${X.done}</p><p class="fx">${X.desc}</p></figcaption></figure>`;
   d.addEventListener('click', () => d.remove()); document.body.append(d); sfx('good'); setTimeout(() => d.remove(), 6000);
 }
 // 城池標記：表格裡的一字小標，滑過有說明；有標記時表格下方列出意思
@@ -103,7 +105,7 @@ export class Pane {
   p_state(v) {
     const f = v.forecast, pr = (p, t, o) => B({ type: 'propose', p }, t, o);
     return `<div class="card"><h4>稅制</h4>${seg(Object.entries(TAX).map(([k, t]) => B({ type: 'tax', v: k }, t.name, { on: v.tax === k, sub: `稅 ×${t.mul}・溫飽 ${t.warm > 0 ? '+' : ''}${t.warm}` })))}<p class="dim">本季預估：金 +${f.goldIn} −${f.goldOut}，糧 +${f.foodIn} −${f.foodOut}</p></div>
-      <div class="card"><h4>徵兵上限<em>現有 ${wan(v.troops)} / ${wan(v.quotaMax)} 萬</em></h4>${seg([5, 10, 15, 20].map(n => B({ type: 'quota', v: n }, n + '%', { on: v.quota === n, sub: n >= 20 ? '溫飽 −3' : n >= 15 ? '溫飽 −1.5' : '無害' })))}</div>
+      <div class="card"><h4>徵兵上限<em>現有 ${wan(v.troops)} 萬 / ${wan(v.quotaMax)} 萬</em></h4>${seg([5, 10, 15, 20].map(n => B({ type: 'quota', v: n }, n + '%', { on: v.quota === n, sub: n >= 20 ? '溫飽 −3' : n >= 15 ? '溫飽 −1.5' : '無害' })))}</div>
       <div class="card"><h4>政令<em>同時最多兩道</em></h4><div class="grid2">${Object.entries(EDICTS).map(([k, e]) => B({ type: 'edict', v: k }, e.name, { on: v.edicts.includes(k), sub: e.desc })).join('')}${B({ type: 'amnesty' }, '大赦天下', { dis: v.amnestyCd, sub: v.amnestyCd ? `${v.amnestyCd} 季後可行` : '歸心 +7、治安 −8' })}</div></div>${this.national(v, pr)}`;
   }
   national(v, pr) {
@@ -117,7 +119,7 @@ export class Pane {
     if (!c) return `<div class="card seal work">${head}${W.done.length >= MAX ? '<p class="dim">兩座大工俱成，國力已盡於此。</p>' : `<p class="dim">雙璽合印開工，一局至多 ${MAX} 座。開工後相國撥錢糧、大將軍發軍助役，同一季兩人都出力，進度加倍。</p><div class="grid2">${Object.entries(WORKS).filter(([k]) => !W.done.includes(k)).map(([k, x]) => pr({ type: 'work', args: { key: k } }, x.name, { sub: `${COST} 金・${x.desc}`, dis: v.gold < COST || v.proposals.some(p => p.type === 'work') })).join('')}</div>`}</div>`;
     const a = gen && v.armies[this.army], ok = a && a.core && crewOk(a), mine = gen ? c.labor : c.fund, ot = gen ? c.fund : c.labor;
     const btn = gen ? B({ type: 'labor', army: a?.id }, a ? `${esc(a.name)}軍助役` : '發軍助役', { cls: 'main', dis: !can || mine || !ok, on: mine, sub: mine ? '本季已出力' : ok || !a ? `該軍士氣 −${TIRE}` : '該軍須駐歸心之城、無軍令、兵 0.5 萬以上、士氣 30 以上' }) : B({ type: 'fund' }, '撥付錢糧', { cls: 'main', dis: !can || mine || v.gold < FUND.gold || v.food < FUND.food, on: mine, sub: mine ? '本季已出力' : `金 ${FUND.gold} 糧 ${FUND.food}` });
-    return `<div class="card seal work"><div class="scene" style="background-image:url(${art('sc_' + X.scene)});background-position:center ${SCENE_Y[X.scene] * 100}%"></div>${head}<h3>${X.name}<em>進度 ${c.p}/${NEED}</em></h3><div class="steps6">${Array.from({ length: NEED }, (_, i) => `<i class="${i < c.p ? 'on' : ''}"></i>`).join('')}</div><p>${X.desc}</p><div class="row">${btn}</div><p class="dim">${c.p >= NEED ? '工程已足，季末落成。' : ot && mine ? '本季兩人都已出力。' : ot ? `${ROLE[gen ? 'chancellor' : 'general']}本季已出力，你也出力則進度加倍。` : '同一季兩人都出力，進度加倍。'}</p></div>`;
+    return `<div class="card seal work"><div class="scene" style="${workPic(c.k)}"></div>${head}<h3>${X.name}<em>進度 ${c.p}/${NEED}</em></h3><div class="steps6">${Array.from({ length: NEED }, (_, i) => `<i class="${i < c.p ? 'on' : ''}"></i>`).join('')}</div><p>${X.desc}</p><div class="row">${btn}</div><p class="dim">${c.p >= NEED ? '工程已足，季末落成。' : ot && mine ? '本季兩人都已出力。' : ot ? `${ROLE[gen ? 'chancellor' : 'general']}本季已出力，你也出力則進度加倍。` : '同一季兩人都出力，進度加倍。'}</p></div>`;
   }
   p_supply(v) {
     const l = Object.values(v.armies).filter(a => a.owner === 'jing');

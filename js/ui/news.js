@@ -1,6 +1,13 @@
 // 更新公告：每次發佈在 NEWS 最前面加一筆（id 比上一筆大 1）。玩家更新後第一次開主選單會彈出來，主選單的「更新公告」可以再看。
 // 看過的最大 id 存 localStorage 的 ds_news；全新玩家（沒有任何 ds_ 資料）不補看舊公告。
 export const NEWS = [
+  { id: 13, date: '2026-12-21', title: '雪夜宮城、大工插圖', items: [
+    '聖誕活動（到 12/26 為止）：主選單換上新畫的雪夜宮城；第二季的賀禮，由戴紅帽的白狐親自送到朝堂',
+    '「大工」四座工程各有專屬插圖：千里漕渠、萬里長垣、靖國太學、九霄祭天台，施工中與落成時都看得到',
+    '「徵兵上限」的現有兵力與上限改用同一種寫法，不再看成兩種單位',
+    '英文介面的「溫飽」統一稱為 Fed，日文統一稱為「衣食」',
+    '拿掉檢查碼的存檔不能再載入或備份；你原本的存檔會在更新後自動補上檢查碼。舊版匯出的存檔檔案仍可讀取，但只留在這台裝置',
+  ] },
   { id: 12, date: '2026-12-21', title: '功業錄、國都的聖誕樹', items: [
     '新增「功業錄」（主選單）：20 件功業分共治、內政、征伐、天下四卷，跨局累積，附單局最佳進度；達成越多，名銜越高，從「初入朝堂」一路到「千古流芳」',
     '同屏、單人、連線雙人都會記錄（教學除外）；遊戲中達成會跳出提示，結局畫面列出本局新得的功業',
@@ -94,7 +101,7 @@ export function showNews() {
 
 /** 開頁時呼叫一次：老玩家有沒看過的公告就彈；全新玩家直接記成看過。quiet（受邀直接進房間）時先不彈，留到下次 */
 export function newsBoot(quiet) {
-  let old = false; try { for (let i = 0; i < localStorage.length; i++) if (/^ds_/.test(localStorage.key(i)) && localStorage.key(i) !== KEY) old = true; } catch { return; }
+  let old = false; try { for (let i = 0; i < localStorage.length; i++) if (/^ds_(?!news$|sigv$)/.test(localStorage.key(i))) old = true; } catch { return; }
   if (read() === null && !old) return mark();
   if (!quiet && newsUnseen(read()) > 0) showNews();
 }

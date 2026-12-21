@@ -1,7 +1,6 @@
 // 朝堂：事件抉擇、國策蓋印、需求清單、季報
 import { CITY, MEMO, ROLE, PERSONA, NATIONS } from '../core/data.js';
-import { esc, B } from './pane.js';
-import { FOX } from './xmas.js';
+import { esc, B, art } from './pane.js';
 const R2 = ['chancellor', 'general'], SEAL = { chancellor: '文', general: '武' };
 const who = r => `<span class="who ${r}">${ROLE[r]}</span>`;
 
@@ -11,7 +10,7 @@ export function courtHTML(app) {
   const memoText = m => `${m.key ? MEMO[m.key].text : esc(m.text)}${m.city ? `（${CITY[m.city].name}${m.to ? ' → ' + CITY[m.to].name : ''}）` : ''}`;
   const events = v.events.filter(e => e.aud === 'both').map(e => {
     const split = e.votes.chancellor && e.votes.general;
-    return `<div class="matter${e.key === 'xmas' ? ' xgift' : ''}">${e.key === 'xmas' ? FOX : ''}<h3>${esc(e.title)}</h3><p>${esc(e.text)}</p><div class="opts">${['a', 'b'].map(k => `<div class="opt"><b>${esc(e[k].t)}</b><small>${esc(e[k].d)}</small><div class="votes">${R2.map(r => (ctl.includes(r) ? b(r, { type: 'vote', id: e.id, v: k }, `${ROLE[r]}${e.votes[r] === k ? ' ✓' : ''}`, { on: e.votes[r] === k, cls: r }) : `<span class="slip ${r} ${e.votes[r] === k ? 'on' : ''}" aria-disabled="true">${ROLE[r]}${e.votes[r] === k ? ' ✓' : ''}</span>`)).join('')}</div></div>`).join('')}</div>
+    return `<div class="matter${e.key === 'xmas' ? ' xgift' : ''}">${e.key === 'xmas' ? `<img class="xfoxpic" src="${art('xmas_fox')}" alt="">` : ''}<h3>${esc(e.title)}</h3><p>${esc(e.text)}</p><div class="opts">${['a', 'b'].map(k => `<div class="opt"><b>${esc(e[k].t)}</b><small>${esc(e[k].d)}</small><div class="votes">${R2.map(r => (ctl.includes(r) ? b(r, { type: 'vote', id: e.id, v: k }, `${ROLE[r]}${e.votes[r] === k ? ' ✓' : ''}`, { on: e.votes[r] === k, cls: r }) : `<span class="slip ${r} ${e.votes[r] === k ? 'on' : ''}" aria-disabled="true">${ROLE[r]}${e.votes[r] === k ? ' ✓' : ''}</span>`)).join('')}</div></div>`).join('')}</div>
       ${split ? `<p class="warn">兩位意見相左。商議改變立場，或於蓋印階段行使專斷。</p><div class="row">${persuadeBtn(v, e.id, ctl, ai, b)}${forceBtn(v, e.id, ctl, r => !!e.votes[r], b)}</div>` : `<p class="dim">兩人選擇相同即刻施行；蓋印階段結束仍未議定，則視為「${esc(e.b.t)}」，猜忌 +5。</p>`}</div>`;
   }).join('');
   const props = v.proposals.map(p => `<div class="matter prop"><div class="scroll"><h3>${esc(p.name)}</h3><p>${esc(p.desc)}<br><small>${p.by === 'court' ? '朝議事項，擇一蓋印' : `${ROLE[p.by]}所奏`}</small></p></div>

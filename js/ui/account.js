@@ -1,7 +1,8 @@
 // 信箱帳號＋雲端存檔（選用）。沒綁信箱就完全不連線，存檔只在這個瀏覽器。
 // 綁定或登入後：三個存檔欄位、自動存檔、結局蒐集會備份到伺服器（/acct/*），別的裝置用信箱＋密碼登入就拿得到。
 // 兩邊都有存檔時不是整包覆蓋，而是逐欄位留比較新的那一份，結局取聯集，功業錄逐項合併。
-import { packOk } from './savesig.js';
+import { packOk, unsigned, signPack, adoptOld } from './savesig.js';
+adoptOld(); // 要在第一次同步之前
 import { mergeDeeds } from './deedstore.js';
 const BASE = (window.DS_API || '').replace(/\/$/, ''), KEY = 'ds_acct', SLOTS = ['ds_save1', 'ds_save2', 'ds_save3', 'ds_auto'];
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
@@ -29,7 +30,7 @@ async function call(method, path, body, token, ms = 10000) {
 const ok = r => { if (r.status === 200) return r.body; throw new Error(r.body?.error || String(r.status)); };
 
 /** 本機要備份的東西 */
-function snapshot() { const o = { v: 1, slots: {}, ends: get('ds_ends') || [], autoGone: get('ds_auto_gone') || 0, deeds: mergeDeeds(get('ds_deeds'), null) }; for (const k of SLOTS) { const p = get(k); o.slots[k] = packOk(p) ? p : null; } return o; } // 內容被改過的存檔不上傳
+function snapshot() { const o = { v: 1, slots: {}, ends: get('ds_ends') || [], autoGone: get('ds_auto_gone') || 0, deeds: mergeDeeds(get('ds_deeds'), null) }; for (const k of SLOTS) { const p = get(k); o.slots[k] = packOk(p) && !p.local ? p : null; } return o; } // 內容被改過的、從舊匯出檔讀進來的（local）不上傳
 /** 逐欄位留新的；自動存檔若在更晚的時間被結局清掉就不復活。回傳合併結果 */
 export function merge(a, b) {
   const o = { v: 1, slots: {}, ends: [...new Set([...(a?.ends || []), ...(b?.ends || [])])].sort(), autoGone: Math.max(a?.autoGone || 0, b?.autoGone || 0), deeds: mergeDeeds(a?.deeds, b?.deeds) };
@@ -37,7 +38,7 @@ export function merge(a, b) {
   if (o.slots.ds_auto && (o.slots.ds_auto.at || 0) <= o.autoGone) o.slots.ds_auto = null;
   return o;
 }
-function apply(o) { for (const k of SLOTS) { if (o.slots[k]) set(k, o.slots[k]); else if (packOk(get(k)) || !get(k)) localStorage.removeItem(k); } set('ds_ends', o.ends); set('ds_deeds', o.deeds); if (o.autoGone) set('ds_auto_gone', o.autoGone); }
+function apply(o) { for (const k of SLOTS) { if (get(k)?.local && packOk(get(k))) continue; if (o.slots[k]) set(k, o.slots[k]); else if (packOk(get(k)) || !get(k)) localStorage.removeItem(k); } set('ds_ends', o.ends); set('ds_deeds', o.deeds); if (o.autoGone) set('ds_auto_gone', o.autoGone); }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export const cloud = {
@@ -72,7 +73,8 @@ export const cloud = {
     for (let i = 0; i < 4; i++) {
       const r = await call('GET', '/acct/save', undefined, this.st.token);
       if (r.status === 401) { this.st = {}; this.keep(); throw new Error('signed_out'); }   // 在別處改了密碼：這台登出，存檔留著
-      const srv = ok(r), full = !!srv.perks?.full;
+      const srv = ok(r); for (const k of SLOTS) if (unsigned(srv.data?.slots?.[k])) signPack(srv.data.slots[k]); // 第 11 版以前備份的存檔沒有檢查碼
+      const full = !!srv.perks?.full;
       if (!!this.st.full !== full) { this.st.full = full; this.keep(); this.perksChanged = true; }
       const mine = snapshot(), all = merge(mine, srv.data), changed = !same(all, mine);
       if (changed) apply(all);

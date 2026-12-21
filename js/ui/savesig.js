@@ -1,15 +1,24 @@
 // 存檔檢查碼：存檔、匯出檔寫入時算一個檢查碼，讀取與備份前比對，內容被手動改過（例如用開發工具改金、糧）就不載入、不上傳。
 // 限制：這是純前端的單機存檔，檢查碼的算法就在這份檔案裡，只能擋隨手修改，擋不住讀過程式碼的人；連線對局的狀態在伺服器，不靠這個。
-// 這個功能上線前的舊存檔沒有檢查碼：存檔時間早於 UNSIGNED_UNTIL 的照常讀取（還開著舊版網頁的玩家也留了緩衝）。
-export const UNSIGNED_UNTIL = Date.UTC(2027, 1, 1);
+// 沒有檢查碼的舊存檔（2026-12-21 第 11 版以前）：這個瀏覽器第一次跑第 13 版時由 adoptOld() 一次補上檢查碼，之後沒有檢查碼的一律不收（反饋 #38：不看存檔時間，那是玩家改得到的）。
+// 雲端上的舊存檔在下載時補（account.js）。舊的匯出檔仍可從檔案讀取，但整局標成 local：只能在本機玩，不備份到雲端。
 function hash(t) { // cyrb53（公有領域）
   let a = 0xdeadbeef ^ 0x5e41, b = 0x41c6ce57 ^ 0x5e41;
   for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
   a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
-const body = p => ['ds1', p.at, p.mode, p.role, JSON.stringify(p.ai ?? null), JSON.stringify(p.state)].join('|');
+const body = p => ['ds1', p.at, p.mode, p.role, JSON.stringify(p.ai ?? null), JSON.stringify(p.state), ...(p.local ? ['local'] : [])].join('|');
 /** 蓋上檢查碼（回傳同一個物件） */
 export function signPack(p) { p.sig = hash(body(p)); return p; }
-/** 存檔有沒有被改過：true = 可以用 */
-export function packOk(p) { if (!p || typeof p !== 'object') return false; return p.sig === undefined ? !((p.at || 0) >= UNSIGNED_UNTIL) : p.sig === hash(body(p)); }
+/** 存檔有沒有被改過：true = 可以用。沒有檢查碼的不算 */
+export const packOk = p => !!p && typeof p === 'object' && typeof p.sig === 'string' && p.sig === hash(body(p));
+/** 是不是沒有檢查碼的舊格式（只有「從檔案讀取」會放行，並標成 local） */
+export const unsigned = p => !!p && typeof p === 'object' && p.sig === undefined;
+/** 舊存檔補檢查碼，每個瀏覽器只做一次。已經看過第 13 版公告的瀏覽器不會再有舊存檔，刪掉記號也不重做 */
+export function adoptOld(st = localStorage) {
+  try {
+    if (st.getItem('ds_sigv')) return; st.setItem('ds_sigv', '1'); if (+st.getItem('ds_news') >= 13) return;
+    for (const k of ['ds_save1', 'ds_save2', 'ds_save3', 'ds_auto']) { let p = null; try { p = JSON.parse(st.getItem(k)); } catch { continue; } if (unsigned(p) && p.state) st.setItem(k, JSON.stringify(signPack(p))); }
+  } catch { /* 無痕模式 */ }
+}

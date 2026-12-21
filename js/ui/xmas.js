@@ -1,6 +1,6 @@
 // 聖誕活動「雪夜賀歲」：每年 12/20–12/26（玩家當地時間）自動開啟，過了自動關閉，不用手動移除。
 // 測試：網址加 ?xmas=1（強制開）／?xmas=0（強制關），或 localStorage ds_xmas = '1'／'0'。
-// 開啟時：html.xmas（選單換雪景、紅金邊框、燈籠）、全畫面落雪、地圖屋頂積雪＋國都燈籠、主選單活動橫幅、開局帶 xmas（規則 events.js 的「雪夜狐仙送禮」）。
+// 開啟時：html.xmas（選單換雪夜宮城圖 title_xmas、紅金邊框）、全畫面落雪、地圖屋頂積雪＋國都燈籠、主選單活動橫幅、開局帶 xmas（規則 events.js 的「雪夜狐仙送禮」）。
 export function xmasOn(d = new Date()) {
   let f = null; try { f = new URLSearchParams(location.search).get('xmas') ?? localStorage.getItem('ds_xmas'); } catch { }
   if (f === '1') return true; if (f === '0') return false;
@@ -32,11 +32,6 @@ export const FOX = `<svg class="xfox" viewBox="0 0 120 120" aria-hidden="true"><
 <rect x="40" y="38" width="40" height="9" rx="4.5" fill="#fbf8f1" transform="rotate(-4 60 42)"/><circle cx="98" cy="36" r="6" fill="#fbf8f1"/></g>
 <g stroke="#2b2219" stroke-width="1.6"><rect x="80" y="88" width="20" height="16" fill="#d9a441"/><rect x="78" y="84" width="24" height="6" fill="#e6b452"/><path d="M90 84 V104" stroke="#a52a20" stroke-width="3"/></g>
 <path d="M90 84 Q84 76 86 82 M90 84 Q96 76 94 82" fill="none" stroke="#a52a20" stroke-width="2"/></svg>`;
-
-// 一盞紅燈籠（選單頂端垂掛用）
-const LANTERN = (h, d) => `<svg class="xlan" style="--h:${h}px;animation-delay:${d}s" viewBox="0 0 40 ${h + 70}" aria-hidden="true"><path d="M20 0 V${h}" stroke="#5a3a1c" stroke-width="1.5"/><g transform="translate(0 ${h})"><rect x="13" y="0" width="14" height="6" rx="1" fill="#c9973a" stroke="#5a3a1c"/>
-<ellipse cx="20" cy="26" rx="18" ry="21" fill="#b3261e" stroke="#5a1a12" stroke-width="1.5"/><path d="M20 5 Q8 26 20 47 M20 5 Q32 26 20 47" fill="none" stroke="#7d1f17" stroke-width="1.2"/><ellipse cx="14" cy="20" rx="4" ry="8" fill="#e8584a" opacity=".55"/>
-<rect x="13" y="45" width="14" height="5" rx="1" fill="#c9973a" stroke="#5a3a1c"/><path d="M17 50 V66 M20 50 V68 M23 50 V66" stroke="#c9973a" stroke-width="1.5"/></g></svg>`;
 
 export function xmasBanner() {
   return XMAS ? `<div class="xbanner">${FOX}<div><b>雪夜賀歲・聖誕限定</b><small>12/20–12/26　期間開新局，第二季會有戴紅帽的白狐仙送來賀禮</small></div></div>` : '';
@@ -96,7 +91,6 @@ function snow() {
 
 if (XMAS) {
   document.documentElement.classList.add('xmas');
-  const deco = document.createElement('div'); deco.id = 'xdeco'; deco.innerHTML = LANTERN(26, 0) + LANTERN(70, 0.8) + '<i></i>' + LANTERN(70, 0.4) + LANTERN(26, 1.2); document.body.appendChild(deco);
   snow();
 }
 
