@@ -20,6 +20,9 @@ export const TABS = { chancellor: { cities: '城池', state: '國政', supply: '
 
 /** 城池場景橫幅：依地形，平原冬季換雪景 */
 export const art = n => `art/${n}.${window.DS_ART || 'jpg'}`;
+// 事件插圖（第 15 版）：朝堂事件卡與側欄密報卡頂端的橫幅；聖誕活動期間 CSS 會在圖上加落雪（html.xmas .evpic::after）
+const EVPIC = {bribe: 70, debate: 72, deserters: 55, drought: 80, embezzle: 55, flood: 80, granary: 50, harvest: 50, heir: 85, locust: 45, merchants: 60, mutiny: 85, peace: 60, petition: 80, plague: 70, poach: 70, recommend: 55, refugees: 80, slander: 85, spy: 50, talent: 92, traitor: 45};   // 值＝橫幅取景高度（object-position y %）
+export const evPic = k => (Object.hasOwn(EVPIC, k) ? `<div class="evpic"><img src="${art('ev_' + k)}" alt="" loading="lazy" style="object-position:50% ${EVPIC[k]}%"></div>` : '');
 export const sceneKey = (terrain, winter) => (winter && terrain === 'plain' ? 'snow' : terrain);
 export const SCENE_Y = { plain: 0.8, water: 0.6, mountain: 0.5, snow: 0.45, desert: 0.42 }; // 各場景圖的看點在圖高的幾成處（橫幅與戰場遠景以此取景）
 const scene = (d, v) => { const k = sceneKey(d.terrain, v.turn % 4 === 3); return `<div class="scene" style="background-image:url(${art('sc_' + k)});background-position:center ${SCENE_Y[k] * 100}%"></div>`; };
@@ -88,7 +91,7 @@ export class Pane {
     set('footer', `${B({ memo: 1 }, '奏摺', { ui: 1 })}${B({ court: 1 }, '朝堂', { ui: 1, cls: v.events.length || v.proposals.length ? 'dot' : '' })}<button class="ready ${rd ? 'on' : ''}" data-a="${J({ type: 'ready', v: !rd })}" ${this.app.can(this.role) && v.phase !== 'battle' && !v.over ? '' : 'disabled'}>${rd ? '候對方…' : need}</button>`);
     set('.hint', this.ui.arrow ? (this.ui.arrowFrom ? '再點箭頭終點' : '點選箭頭起點') : !this.app.can(this.role) ? `${ROLE[this.role]}由對方執掌` : v.phase === 'council' ? '朝議中：可察看情報、送奏摺' : v.phase === 'seal' ? '蓋印中：請至朝堂' : rd ? '已施政完畢，等候對方' : '');
   }
-  secret(v) { return v.events.filter(e => e.aud === this.role).map(e => `<div class="card secret"><h4>${esc(e.title)}<em>只有你知道</em></h4><p>${esc(e.text)}</p><div class="col">${[['a', e.a], ['b', e.b]].map(([k, o]) => B({ type: 'vote', id: e.id, v: k }, esc(o.t), { sub: esc(o.d) })).join('')}${e.share ? B({ type: 'vote', id: e.id, v: 'share' }, '告訴對方', { sub: esc(e.share), cls: 'good' }) : ''}</div></div>`).join(''); }
+  secret(v) { return v.events.filter(e => e.aud === this.role).map(e => `<div class="card secret ev">${evPic(e.key)}<h4>${esc(e.title)}<em>只有你知道</em></h4><p>${esc(e.text)}</p><div class="col">${[['a', e.a], ['b', e.b]].map(([k, o]) => B({ type: 'vote', id: e.id, v: k }, esc(o.t), { sub: esc(o.d) })).join('')}${e.share ? B({ type: 'vote', id: e.id, v: 'share' }, '告訴對方', { sub: esc(e.share), cls: 'good' }) : ''}</div></div>`).join(''); }
 
   // ───── 相國 ─────
   p_cities(v) {
