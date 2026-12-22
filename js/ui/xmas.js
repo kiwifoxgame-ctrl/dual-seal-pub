@@ -3,10 +3,17 @@
 // 開啟時：html.xmas（選單換雪夜宮城圖 title_xmas、紅金邊框）、全畫面落雪、地圖屋頂積雪＋國都燈籠、主選單活動橫幅、開局帶 xmas（規則 events.js 的「雪夜狐仙送禮」）。
 export function xmasOn(d = new Date()) {
   let f = null; try { f = new URLSearchParams(location.search).get('xmas') ?? localStorage.getItem('ds_xmas'); } catch { }
-  if (f === '1') return true; if (f === '0') return false;
+  if (f === '1' || f === 'eve') return true; if (f === '0') return false;
   return d.getMonth() === 11 && d.getDate() >= 20 && d.getDate() <= 26;
 }
 export const XMAS = typeof document !== 'undefined' && xmasOn();
+// 平安夜／聖誕節（第 20 版）：真實日期 12/24、12/25，橫幅換祝賀語、地圖上玩家國都放煙火；測試用 ?xmas=eve（或 ds_xmas='eve'）
+export function xmasEve(d = new Date()) {
+  let f = null; try { f = new URLSearchParams(location.search).get('xmas') ?? localStorage.getItem('ds_xmas'); } catch { }
+  if (f === 'eve') return d.getMonth() === 11 && d.getDate() === 25 ? 25 : 24; if (f === '0' || f === '1') return 0;
+  return d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25) ? d.getDate() : 0;
+}
+export const EVE = XMAS && xmasEve();
 // 開局帶賀禮（反饋 #28）：只看真實日期；?xmas=1 強開只換畫面，賀禮只在本機測試網域 localhost 保留給 e2e
 export function xmasGift(d = new Date()) {
   if (d.getMonth() === 11 && d.getDate() >= 20 && d.getDate() <= 26) return true;
@@ -36,7 +43,7 @@ export const FOX = `<svg class="xfox" viewBox="0 0 120 120" aria-hidden="true"><
 // 活動倒數（第 18 版）：真實日期在活動期間才顯示；強開（?xmas=1）的其他日子不顯示
 export function xmasLeft(d = new Date()) { if (d.getMonth() !== 11 || d.getDate() < 20 || d.getDate() > 26) return ''; const n = 27 - d.getDate(); return `<em class="xleft">${n === 1 ? '最後一天' : `剩 ${n} 天`}</em>`; }
 export function xmasBanner() {
-  return XMAS ? `<div class="xbanner">${FOX}<div><b>雪夜賀歲・聖誕限定${xmasLeft()}</b><small>12/20–12/26　期間開新局，第二季會有戴紅帽的白狐仙送來賀禮</small></div></div>` : '';
+  return XMAS ? `<div class="xbanner">${FOX}<div><b>${EVE === 24 ? '平安夜・白狐仙夜巡' : EVE === 25 ? '聖誕快樂・萬家燈火' : '雪夜賀歲・聖誕限定'}${xmasLeft()}</b><small>12/20–12/26　期間開新局，第二季會有戴紅帽的白狐仙送來賀禮</small></div></div>` : '';
 }
 
 // 結局卡（活動期間）：頂端紅綢白狐題簽；勝利結局的背景換成雪夜慶功圖 end_xmas（main.js）
@@ -50,12 +57,30 @@ export function xmasCity(g, t, capital, roofs) {
   g.save(); g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 2.6;
   for (const [ry, w] of roofs) { g.beginPath(); g.moveTo(-w * 0.62, ry - 4.2); g.quadraticCurveTo(-w * 0.45, ry - 6.6, -w * 0.33, ry - 7); g.lineTo(w * 0.33, ry - 7); g.quadraticCurveTo(w * 0.45, ry - 6.6, w * 0.62, ry - 4.2); g.stroke(); }
   if (capital) tree(g, t, -33, 14);
+  if (capital && EVE) fireworks(g, t);
   if (capital) for (const sx of [-15, 15]) {
     const a = Math.sin(t / 650 + sx) * 0.18; g.save(); g.translate(sx, -10); g.rotate(a);
     g.strokeStyle = '#4a3220'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 5); g.stroke();
     g.fillStyle = '#c9973a'; g.fillRect(-2, 4.5, 4, 1.6); g.fillStyle = '#c0392b'; g.strokeStyle = '#6b1a12'; g.lineWidth = 0.8; g.beginPath(); g.ellipse(0, 10, 4.2, 4.8, 0, 0, 7); g.fill(); g.stroke();
     g.fillStyle = `rgba(255,190,90,${0.35 + 0.2 * Math.sin(t / 300 + sx)})`; g.beginPath(); g.ellipse(-1, 9, 1.8, 2.6, 0, 0, 7); g.fill();
     g.fillStyle = '#c9973a'; g.fillRect(-2, 14.6, 4, 1.4); g.restore();
+  }
+  g.restore();
+}
+
+// 平安夜煙火：國都右側（左邊是聖誕樹、上方是軍旗）輪流升起兩朵小煙火（金、朱），升空→綻開→下墜淡出；城池座標
+function fireworks(g, t) {
+  g.save(); // 地圖是淺色宣紙：不用疊加發光，改用飽和的金、朱色點線
+  for (const [k, x, c1, c2] of [[0, 34, '214,146,28', '247,205,96'], [1, 56, '196,52,38', '236,120,70']]) {
+    const P = 2600, u = ((t + k * P * 0.5) % P) / P, top = -34 + k * 6;
+    if (u < 0.28) { const y = 4 + (top - 4) * (u / 0.28); g.fillStyle = `rgba(${c1},.95)`; g.beginPath(); g.arc(x, y, 1.2, 0, 7); g.fill(); g.strokeStyle = `rgba(${c1},.45)`; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(u * 40) * 0.6, y + 7); g.stroke(); continue; }
+    const v = (u - 0.28) / 0.72, r = 13 * (1 - Math.pow(1 - v, 2.2)), fall = 9 * v * v, a = v < 0.15 ? 1 : 1 - (v - 0.15) / 0.85;
+    if (v < 0.12) { g.fillStyle = `rgba(${c2},${0.6 * (1 - v / 0.12)})`; g.beginPath(); g.arc(x, top, 8 * v / 0.12, 0, 7); g.fill(); }
+    for (let i = 0; i < 14; i++) {
+      const ang = i / 14 * Math.PI * 2 + k, px = x + Math.cos(ang) * r, py = top + Math.sin(ang) * r + fall, tx = x + Math.cos(ang) * r * 0.72, ty = top + Math.sin(ang) * r * 0.72 + fall * 0.8;
+      g.strokeStyle = `rgba(${c1},${0.7 * a})`; g.lineWidth = 1.1; g.beginPath(); g.moveTo(tx, ty); g.lineTo(px, py); g.stroke();
+      g.fillStyle = `rgba(${i % 3 ? c1 : c2},${a})`; g.beginPath(); g.arc(px, py, i % 3 ? 1.1 : 1.5, 0, 7); g.fill();
+    }
   }
   g.restore();
 }
