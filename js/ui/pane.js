@@ -6,6 +6,7 @@ import { HEROES, HIRE, PAY, SLOTS } from '../core/heroes.js';
 import { WORKS, COST, NEED, MAX, FUND, TIRE, crewOk } from '../core/works.js';
 import { sfx } from './audio.js';
 import { showRuler } from './rulers.js';
+import { trendHTML } from './trend.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const wan = n => (n / 10).toFixed(1);
 const J = o => esc(JSON.stringify(o));
@@ -188,5 +189,5 @@ export class Pane {
     const pool = H.pool.map(k => { const mineH = HEROES[k].side === me; return card(k, mineH ? B({ type: 'hire', v: k }, `延攬（${HIRE} 金）`, { cls: 'main', dis: full || v.gold < HIRE || v.phase !== 'govern', tip: full ? '在任已滿，請先辭退一位' : v.gold < HIRE ? '金不足' : '' }) : `<p class="dim">須由${ROLE[ot]}延攬</p>`); }).join('');
     return `${office(me)}<div class="card"><h4>客居都城<em>${H.pool.length} 位</em></h4>${pool || '<p class="dim">眼下沒有名士在都城。每隔幾季會有人遊歷而來。</p>'}</div>${office(ot)}<p class="dim">相國延攬文臣、大將軍延攬武將，各至多 ${SLOTS} 位在任；每位每季俸祿 ${PAY} 金。辭退後仍留在都城，可再延攬。點頭像可看大圖。</p>`;
   }
-  p_log(v) { let t = null; return `<div class="chron">${[...v.log].reverse().map(l => { const y = l.t !== t ? `<h5>第 ${Math.floor(l.t / 4) + 1} 年 ${'春夏秋冬'[l.t % 4]}</h5>` : ''; t = l.t; return `${y}<p class="${l.kind}">${esc(l.text)}</p>`; }).join('')}</div>`; }
+  p_log(v) { let t = null; return `${trendHTML(v.history)}<div class="chron">${[...v.log].reverse().map(l => { const y = l.t !== t ? `<h5>第 ${Math.floor(l.t / 4) + 1} 年 ${'春夏秋冬'[l.t % 4]}</h5>` : ''; t = l.t; return `${y}<p class="${l.kind}">${esc(l.text)}</p>`; }).join('')}</div>`; }
 }

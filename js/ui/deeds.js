@@ -2,6 +2,7 @@
 // 紀錄存 localStorage ds_deeds = { done: { id: 時間 }, best: { id: 單局最佳 } }；綁了信箱會跟存檔一起備份（account.js 逐項合併）。
 import { ENDINGS } from '../core/data.js';
 import { mergeDeeds } from './deedstore.js';
+import { xmasGift } from './xmas.js';
 export const GROUPS = { rule: '共治', civil: '內政', war: '征伐', realm: '天下' };
 const won = v => !!v.over && !ENDINGS[v.over.ending]?.fail, bit = c => (c ? 1 : 0);
 // m：印章用名稱的第幾個字；val(v, x)：目前的進度；goal：達成門檻（省略＝1）。u：進度的單位換算（顯示時除以 u）
@@ -28,10 +29,13 @@ export const DEEDS = {
   ends: { g: 'realm', m: 1, name: '青史四卷', desc: '看過四種一統結局', goal: 4, val: (v, x) => new Set([...x.ends, ...(won(v) ? [v.over.ending] : [])]).size },
   // 時令限定：不計入名銜的件數
   xmas: { g: 'fest', m: 0, name: '雪夜同慶', desc: '聖誕活動期間，收下雪夜狐仙的賀禮', val: v => bit(v.log.some(l => l.text.startsWith('雪夜狐仙送禮'))) },
+  xlantern: { g: 'fest', m: 2, name: '燈市同遊', desc: '聖誕活動期間，在雪夜燈市與民同樂或燈下犒軍', val: v => bit(v.log.some(l => l.text.startsWith('雪夜燈市'))) },
+  xwin: { g: 'fest', m: 2, name: '雪夜凱歌', desc: '聖誕活動期間，一統天下', val: v => bit(won(v) && xmasGift()) },
 };
 const seal = d => `<i class="dseal ${d.g}" translate="no" aria-hidden="true">${d.name[d.m]}</i>`; // 印章：取名稱裡的一個字（m＝第幾字），各語言都保留漢字
 const MAIN = Object.keys(DEEDS).filter(k => GROUPS[DEEDS[k].g]);
 export const TOTAL = MAIN.length;
+const FEST = Object.keys(DEEDS).filter(k => DEEDS[k].g === 'fest');
 const RANKS = [[0, '初入朝堂'], [3, '名聞朝野'], [7, '社稷之臣'], [12, '國之柱石'], [17, '名垂青史'], [TOTAL, '千古流芳']];
 const KEY = 'ds_deeds', read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const load = () => mergeDeeds(read(KEY), null), ends = () => { const e = read('ds_ends'); return Array.isArray(e) ? e.filter(k => ENDINGS[k] && !ENDINGS[k].fail) : []; };
@@ -63,5 +67,5 @@ export function deedsHTML(back) {
   const o = load(), n = deedCount(o), next = RANKS.find(r => r[0] > n), of = g => MAIN.filter(k => DEEDS[k].g === g);
   return `<h2>功業錄</h2><p class="drank"><b>${rankName(n)}</b><span>${n}／${TOTAL}</span>${next ? `<small>再 ${next[0] - n} 件升為「${next[1]}」</small>` : ''}</p>
 <div class="seg dtabs">${Object.entries(GROUPS).map(([g, t]) => `<button class="slip ${g === tab ? 'on' : ''}" data-m="deedtab" data-v="${g}">${t}<small>${of(g).filter(k => o.done[k]).length}／${of(g).length}</small></button>`).join('')}</div>
-<ul class="deeds">${of(tab).map(k => row(k, o)).join('')}</ul><h3>時令限定<em class="dim">　不計入名銜</em></h3><ul class="deeds">${row('xmas', o)}</ul><div class="row">${back}</div>`;
+<ul class="deeds">${of(tab).map(k => row(k, o)).join('')}</ul><h3>時令限定<em class="dim">　不計入名銜</em></h3><ul class="deeds">${FEST.map(k => row(k, o)).join('')}</ul><div class="row">${back}</div>`;
 }
