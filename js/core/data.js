@@ -8,7 +8,7 @@ export const other = r => (r === 'chancellor' ? 'general' : 'chancellor');
 // style: 敵國 AI 風格
 export const NATIONS = {
   jing: { name: '靖', full: '靖國', color: '#2f6b4f', ruler: '幼主' },
-  shuo: { name: '朔', full: '朔國', color: '#5b6d8c', ruler: '朔可汗', title: '北方騎國', style: 'cavalry', aggro: 0.8, prefer: { cav: 5, inf: 2, arc: 2 }, hint: '騎兵強、糧食少。據城堅守，拖到牠糧盡。', rel: -30 },
+  shuo: { name: '朔', full: '朔國', color: '#5b6d8c', ruler: '朔可汗', title: '北方騎國', style: 'cavalry', aggro: 0.8, prefer: { cav: 5, inf: 2, arc: 2 }, hint: '騎兵強、糧食少。據城堅守，拖到其糧盡。', rel: -30 },
   lan: { name: '瀾', full: '瀾國', color: '#3c84a8', ruler: '瀾水女君', title: '南方水國', style: 'rich', aggro: 0.25, prefer: { navy: 5, arc: 3, inf: 2 }, hint: '水軍強、商業富。先通商賺錢，再斷其商路。', rel: 10 },
   yan: { name: '巖', full: '巖國', color: '#7a6a55', ruler: '巖王', title: '西方山國', style: 'turtle', aggro: 0.1, prefer: { inf: 5, arc: 4 }, hint: '易守難攻。宜外交勸服、離間。', rel: 0 },
   cang: { name: '滄', full: '滄國', color: '#2e8f86', ruler: '滄海君', title: '東方海國', style: 'trader', aggro: 0.35, prefer: { navy: 5, inf: 3, arc: 2 }, hint: '海上貿易霸主。結盟得利，或攔截海路。', rel: 5 },

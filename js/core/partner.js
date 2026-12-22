@@ -1,5 +1,5 @@
 // AI 搭檔：忠臣型 / 保守型 / 激進型。只透過 act() 行動，與真人遵守同一套規則
-import { act, mine, armiesOf, armiesAt, atWar, alive, troops, population, quotaMax, forecast, nationMorale, cityMorale, season, buildCost, wallCost, supplyRoute, vassalScore, VASSAL_NEED, inCore, capitalOf, rnd, friendly, pathFind } from './engine.js';
+import { act, payable, mine, armiesOf, armiesAt, atWar, alive, troops, population, quotaMax, forecast, nationMorale, cityMorale, season, buildCost, wallCost, supplyRoute, vassalScore, VASSAL_NEED, inCore, capitalOf, rnd, friendly, pathFind } from './engine.js';
 import { ADJ, CITY, MEMO, UNITS, other } from './data.js';
 import { total, armyPower, cityDefense, sumUnits, surround } from './combat.js';
 import { isAdult, guardian, unionReady } from './family.js';
@@ -17,7 +17,7 @@ export function partnerStep(s, role, persona, human = true) {
   if (s.over) return false;
   if (s.phase === 'battle') return battleAI(s, role);
   let did = false;
-  for (const e of [...s.events]) { if (e.aud !== 'both' && e.aud !== role) continue; if (e.votes[role]) { const h = e.votes[other(role)]; if (h && h !== e.votes[role] && persona === 'loyal') { act(s, role, { type: 'vote', id: e.id, v: h }); did = true; } continue; } const h = e.votes[other(role)], v = e.aud !== 'both' ? (s.rng & 1 && persona === 'bold' ? 'a' : 'share') : h && persona === 'loyal' ? h : pickVote(s, e, persona); if (e.aud === 'both' && human && persona === 'loyal' && !h) continue; act(s, role, { type: 'vote', id: e.id, v }); did = true; }
+  for (const e of [...s.events]) { if (e.aud !== 'both' && e.aud !== role) continue; if (e.votes[role]) { const h = e.votes[other(role)]; if (h && h !== e.votes[role] && persona === 'loyal') { act(s, role, { type: 'vote', id: e.id, v: h }); did = true; } continue; } let h = e.votes[other(role)], v = e.aud !== 'both' ? (s.rng & 1 && persona === 'bold' ? 'a' : 'share') : h && persona === 'loyal' ? h : pickVote(s, e, persona); if (v !== 'share' && !payable(s, e.key, v)) v = v === 'a' ? 'b' : 'a'; if (e.aud === 'both' && human && persona === 'loyal' && !h) continue; act(s, role, { type: 'vote', id: e.id, v }); did = true; }
   for (const p of [...s.proposals]) { if (!s.proposals.includes(p) || p.stamps[role] || p.veto[role]) continue; if (p.by === 'court' && human && !p.stamps[other(role)]) { if (s.phase !== 'seal' || !s.ready[other(role)]) continue; } const ok = judge(s, p, role, persona); if (ok) act(s, role, { type: 'stamp', id: p.id }); else { act(s, role, { type: 'veto', id: p.id }); say(s, role, { text: `「${p.name}」${why(s, p)}` }); } did = true; }
   if (s.ready[role]) return did;
   if (s.phase === 'govern' && human && !s.ready[other(role)]) return quickReply(s, role) || did; // 真人尚在施政：先讓真人用錢，只即時回應請求

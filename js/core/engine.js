@@ -1,7 +1,7 @@
 // 規則引擎：狀態為純 JSON，可存檔、可在伺服器或瀏覽器執行
 import * as D from './data.js';
 import { total, sumUnits, armyPower, cityDefense, autoResolve, surround } from './combat.js';
-import { EVENTS } from './events.js';
+import { EVENTS, canPay } from './events.js';
 import { heroes, heroIs, heroPay, heroLoss, ACTIONS as HERO, heroSeason } from './heroes.js';
 import { fam, spouseIs, guardian, guardYield, ACTIONS as FAMILY, familySeason, unionReady, union } from './family.js';
 import { workIs, workReady, startWork, WORKS, workSeason, ACTIONS as WORK } from './works.js';
@@ -350,7 +350,8 @@ const GOVERN = {
       const u = {}; for (const k in x.units) { const h = Math.floor(x.units[k] / 2); if (h) u[k] = h; } if (!Object.keys(u).length) return '無法再分';
       for (const k in u) x.units[k] -= u[k]; const y = makeArmy(s, ME, x.at, u, { train: x.train, morale: x.morale }); y.food = x.food / 2; x.food /= 2;
     },
-    disband(s, a) { const x = myArmy(s, a.army); if (!x) return '無此軍'; if (!inCore(s, x)) return '須在歸心之城解甲'; const c = s.cities[x.at]; c.pop += Math.round(total(x)); c.warm = clamp(c.warm + 4); delete s.armies[x.id]; s.convoys = s.convoys.filter(c => c.army !== x.id); },
+    disband(s, a) { const x = myArmy(s, a.army); if (!x) return '無此軍'; if (!inCore(s, x)) return '須在歸心之城解甲'; const c = s.cities[x.at]; c.pop += Math.round(total(x)); if (!c.disbanded) { c.warm = clamp(c.warm + Math.min(4, Math.floor(total(x) / 2))); c.disbanded = true; } // 溫飽依兵力、每城每季一次（反饋 #59）
+    delete s.armies[x.id]; s.convoys = s.convoys.filter(c => c.army !== x.id); },
     fortify(s, a) { const c = own(s, a.city); if (!c) return '無此城'; if (c.wall >= 6) return '城防已極'; if (c.fortified) return '本季已築城'; const k = wallCost(c), e = need(s, k); if (e) return e; s.gold -= k; c.wall = Math.min(6, Math.floor(c.wall) + 1); c.fortified = true; },
     scout(s, a) { if (!has(s.cities, a.city)) return '無此城'; const e = need(s, 5); if (e) return e; s.gold -= 5; s.scouts[a.city] = s.turn + 2; },
     discipline(s, a) { if (!has(D.DISCIPLINE, a.v)) return '無此軍紀'; s.discipline = a.v; },
@@ -388,13 +389,14 @@ const ANYTIME = {
   veto(s, a, r) { const p = s.proposals.find(p => p.id === a.id); if (!p) return '無此案'; p.veto[r] = true; p.stamps[r] = false; if (p.by === r || p.veto[other(r)]) s.proposals = s.proposals.filter(x => x !== p); },
   force(s, a, r) { // 專斷權
     if (s.phase !== 'seal') return '專斷須在蓋印階段'; if (!s.autocracy[r]) return '本年號專斷權已用盡';
-    const p = s.proposals.find(p => p.id === a.id), e = s.events.find(e => e.id === a.id && e.aud === 'both'); if (!p && !e) return '無此案'; if (p && !p.stamps[r]) return '請先蓋上己方之璽'; if (e && !e.votes[r]) return '請先表態';
+    const p = s.proposals.find(p => p.id === a.id), e = s.events.find(e => e.id === a.id && e.aud === 'both'); if (!p && !e) return '無此案'; if (p && !p.stamps[r]) return '請先蓋上己方之璽'; if (e && !e.votes[r]) return '請先表態'; if (e && !payable(s, e.key, e.votes[r])) return '國庫不足，付不起這個選項';
     s.autocracy[r]--; s.autoCount[r]++; s.suspicion = clamp(s.suspicion + 15); log(s, `${ROLE[r]}專斷獨行，強行通過「${p ? p.name : e.title}」。猜忌 +15`, 'both', 'bad');
     if (p) enact(s, p, true); else resolveEvent(s, e, e.votes[r]);
   },
   vote(s, a, r) {
     const e = s.events.find(e => e.id === a.id); if (!e || !['a', 'b', 'share'].includes(a.v)) return '無此事';
-    if (e.aud !== 'both') { if (e.aud !== r) return '此事與你無關'; resolveEvent(s, e, a.v); return; }
+    if (e.aud !== 'both') { if (e.aud !== r) return '此事與你無關'; if (!payable(s, e.key, a.v)) return '國庫不足，付不起這個選項'; resolveEvent(s, e, a.v); return; }
+    if (!payable(s, e.key, a.v)) return '國庫不足，付不起這個選項';
     if (a.v === 'share') return '無此選項'; e.votes[r] = a.v; if (e.votes.chancellor && e.votes.chancellor === e.votes.general) { s.suspicion = clamp(s.suspicion - 1); resolveEvent(s, e, a.v); }
   },
   memo(s, a, r) {
@@ -437,7 +439,8 @@ export function act(s, role, a) {
 
 // ───────── 事件 ─────────
 const helper = s => ({
-  rnd: () => rnd(s), mine: () => mine(s), myArmies: () => armiesOf(s, ME), armiesOf: n => armiesOf(s, n), armiesAt: c => armiesAt(s, c), atWar: () => atWar(s),
+  rnd: () => rnd(s), mine: () => mine(s), myArmies: () => armiesOf(s, ME),
+  nearest: id => { const c = D.CITY[id]; return armiesOf(s, ME).sort((p, q) => Math.hypot(D.CITY[p.at].x - c.x, D.CITY[p.at].y - c.y) - Math.hypot(D.CITY[q.at].x - c.x, D.CITY[q.at].y - c.y))[0]; }, armiesOf: n => armiesOf(s, n), armiesAt: c => armiesAt(s, c), atWar: () => atWar(s),
   mor: (c, k, v) => { c[k] = clamp(c[k] + v); }, gold: v => { s.gold = Math.max(0, s.gold + v); }, food: v => { s.food = Math.max(0, s.food + v); }, pres: v => { s.prestige = clamp(s.prestige + v); }, susp: v => { s.suspicion = clamp(s.suspicion + v); },
   lose: (a, f) => lose(s, a, f), log: (t, a) => log(s, t, a), truce: (n, t) => makePeace(s, n, t), rel: (n, v) => { if (s.nations[n]) s.nations[n].rel = clamp(s.nations[n].rel + v, -100, 100); },
   reveal: n => { for (const c of Object.values(s.cities)) if (c.owner === n) s.scouts[c.id] = s.turn + 2; },
@@ -447,6 +450,8 @@ export function addEvent(s, key, ctx) {
   s.events.push({ id: 'e' + s.nextId++, key, ctx, aud: E.aud || 'both', title: E.title, text: E.text(ctx, s), a: { t: E.a.t, d: E.a.d }, b: { t: E.b.t, d: E.b.d }, share: E.share || null, votes: {} });
   return true;
 }
+// 付不起的選項不能選；兩個都付不起時不擋（反饋 #53）
+export function payable(s, key, v) { const E = EVENTS[key]; if (!E || !E[v]) return true; return canPay(s, E[v].d) || (!canPay(s, E.a.d) && !canPay(s, E.b.d)); }
 function resolveEvent(s, e, v) {
   s.events = s.events.filter(x => x !== e); const E = EVENTS[e.key], c = e.ctx;
   if ((c.city && s.cities[c.city]?.owner !== ME) || (c.nation && !alive(s, c.nation))) return;
@@ -670,7 +675,7 @@ function people(s) {
       }
     } else if (m < 30 && !c.calmLock && rnd(s) < (30 - m) / 30 + (guard ? 0 : 0.15)) { c.revolt = 1; log(s, `${n}暴動！產出停止，急需派兵鎮壓或開倉賑濟。`, 'both', 'bad'); }
     if (c.warm > 45 && c.pop < c.pop0 * 1.25 * (1 + 0.2 * c.town)) c.pop = Math.round(c.pop * (1.008 + 0.004 * c.town) * 10) / 10;
-    if (c.exempt > 0) c.exempt--; c.built = 0; c.relieved = c.settled = c.fortified = false; if (season(s) === 2) c.harvest = 1;
+    if (c.exempt > 0) c.exempt--; c.built = 0; c.relieved = c.settled = c.fortified = c.disbanded = false; if (season(s) === 2) c.harvest = 1;
   }
 }
 

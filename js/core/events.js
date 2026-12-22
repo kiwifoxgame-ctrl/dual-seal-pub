@@ -5,6 +5,9 @@ const inOffice = s => (s.heroes ? [...s.heroes.chancellor, ...s.heroes.general] 
 const pick = (h, arr) => arr[Math.floor(h.rnd() * arr.length)];
 const name = id => CITY[id].name;
 const all = (h, k, v) => h.mine().forEach(c => h.mor(c, k, v));
+// 選項花費：從說明文字讀「金 −N」「（國庫）糧 −N」，付不起的選項不能選（反饋 #53）
+export const optCost = d => { const g = /(?:^|[；，、])金 −(\d+)/.exec(d || ''), f = /(?:^|[；，、])(?:國庫)?糧 −(\d+)/.exec(d || ''); return { gold: g ? +g[1] : 0, food: f ? +f[1] : 0 }; };
+export const canPay = (s, d) => { const c = optCost(d); return s.gold >= c.gold && s.food >= c.food; };
 const anyCity = h => { const l = h.mine(); return l.length ? { city: pick(h, l).id } : null; };
 
 export const EVENTS = {
@@ -31,8 +34,8 @@ export const EVENTS = {
     a: { t: '藏富於民', d: '各城溫飽 +8、歸心 +2', fx: (s, c, h) => { all(h, 'warm', 8); all(h, 'loyal', 2); } }, b: { t: '和糴入庫', d: '金 −10，國庫糧 +45', fx: (s, c, h) => { h.gold(-10); h.food(45); } } },
   refugees: { title: '流民叩關', w: 9, cond: () => true, ctx: (s, h) => anyCity(h), text: c => `戰火之下，數千流民抵達${name(c.city)}城下，扶老攜幼。`,
     a: { t: '開門收容', d: '糧 −12；該城人口 +10（千），治安 −10，歸心 +6', fx: (s, c, h) => { h.food(-12); const x = s.cities[c.city]; x.pop += 10; x.order = Math.max(0, x.order - 10); h.mor(x, 'loyal', 6); } },
-    b: { t: '擇壯丁入伍', d: '最近的軍隊 +4 千步兵；該城歸心 −8', fx: (s, c, h) => { const a = h.myArmies()[0]; if (a) a.units.inf = (a.units.inf || 0) + 4; h.mor(s.cities[c.city], 'loyal', -8); } } },
-  talent: { title: '名將來投', w: 7, cond: s => s.prestige >= 25, ctx: (s, h) => ({ who: pick(h, GENERALS) }), text: c => `${c.who}單騎來奔，自言曾為敵國上將。朝中有人說，此人目光太亮。`,
+    b: { t: '擇壯丁入伍', d: '最近的軍隊 +4 千步兵；該城歸心 −8', fx: (s, c, h) => { const a = h.nearest(c.city); if (a) a.units.inf = (a.units.inf || 0) + 4; h.mor(s.cities[c.city], 'loyal', -8); } } },
+  talent: { title: '名將來投', w: 7, cond: s => s.prestige >= 25, ctx: (s, h) => { const used = new Set([...Object.values(s.armies).map(a => a.name), ...(s.captives || []).map(x => x.who)]), l = GENERALS.filter(g => !used.has(g)); return l.length ? { who: pick(h, l) } : null; }, text: c => `${c.who}單騎來奔，自言曾為敵國上將。朝中有人說，此人目光太亮。`,
     a: { t: '委以重任', d: '一支軍隊換由良將統領（能力 5）；有叛變風險', fx: (s, c, h) => { const a = h.myArmies().sort((x, y) => x.skill - y.skill)[0]; if (a) { a.name = c.who; a.skill = 5; a.risky = true; } } },
     b: { t: '厚禮婉拒', d: '金 −10，威望 +4', fx: (s, c, h) => { h.gold(-10); h.pres(4); } } },
   granary: { title: '敵糧所在', w: 8, cond: (s, h) => h.atWar().length > 0, ctx: (s, h) => ({ nation: pick(h, h.atWar()) }), text: (c, s) => `商人密報：${NATIONS[c.nation].name}軍囤糧之處，守備空虛。`,

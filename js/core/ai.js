@@ -5,6 +5,8 @@ const ME = 'jing';
 const citiesOf = (s, n) => Object.values(s.cities).filter(c => c.owner === n);
 const armies = (s, n) => Object.values(s.armies).filter(a => a.owner === n);
 const enemies = (s, n) => (s.nations[n].status === 'war' ? [ME] : []).concat(s.nations[n].feud);
+// 募兵比例（大局三國原本缺漏 → 兵力上限 NaN、整局不補兵，反饋 #57）
+const RECRUIT = { man: 0.1, shuo: 0.115, yao: 0.12, lan: 0.09, yan: 0.1, cang: 0.09, xuan: 0.095, ling: 0.085, xi: 0.075 };
 const NERVE = { cavalry: 0.95, raider: 0.8, empire: 1.15, rich: 1.35, trader: 1.3, turtle: 1.9 };
 
 export function planNations(s, h) {
@@ -44,7 +46,7 @@ export function nationEconomy(s, h) {
     if (N.embargo) N.embargo--; if (N.sown) N.sown--;
     for (const c of cs) { c.grain = Math.min(c.pop * 0.5, c.grain + c.pop * 0.08); if (c.wall < CITY[c.id].wall && h.rnd() < 0.25) c.wall = Math.min(CITY[c.id].wall, c.wall + 1); c.revolt = 0; c.harvest = 1; if (c.pop < c.pop0) c.pop += 0.5; for (const k of ['warm', 'calm', 'loyal']) c[k] += (60 - c[k]) * 0.15; }
     // 募兵
-    const cap = cs.reduce((t, c) => t + c.pop, 0) * ({ man: 0.1, shuo: 0.115, yao: 0.12, lan: 0.09, yan: 0.1, cang: 0.09 }[n]) * foe * 1.12 * (1 + Math.min(0.5, s.turn * 0.008)) * (N.fallen ? 0.5 : 1), have = armies(s, n).reduce((t, a) => t + total(a), 0);
+    const cap = cs.reduce((t, c) => t + c.pop, 0) * (RECRUIT[n] ?? 0.1) * foe * 1.12 * (1 + Math.min(0.5, s.turn * 0.008)) * (N.fallen ? 0.5 : 1), have = armies(s, n).reduce((t, a) => t + total(a), 0);
     if (have < cap && !N.embargo && N.status !== 'vassal') {
       const add = Math.min(cap - have, Math.max(1, cap * 0.07)), home = cs.filter(c => !c.siege); if (home.length) {
         const list = armies(s, n).filter(a => !a.siegeOf && !s.cities[a.at].siege), a = list.length && (list.length >= cs.length || h.rnd() < 0.75) ? list[Math.floor(h.rnd() * list.length)] : null, pre = NATIONS[n].prefer, sum = Object.values(pre).reduce((x, y) => x + y, 0);

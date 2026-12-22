@@ -91,7 +91,7 @@ export class Pane {
     set('footer', `${B({ memo: 1 }, '奏摺', { ui: 1 })}${B({ court: 1 }, '朝堂', { ui: 1, cls: v.events.length || v.proposals.length ? 'dot' : '' })}<button class="ready ${rd ? 'on' : ''}" data-a="${J({ type: 'ready', v: !rd })}" ${this.app.can(this.role) && v.phase !== 'battle' && !v.over ? '' : 'disabled'}>${rd ? '候對方…' : need}</button>`);
     set('.hint', this.ui.arrow ? (this.ui.arrowFrom ? '再點箭頭終點' : '點選箭頭起點') : !this.app.can(this.role) ? `${ROLE[this.role]}由對方執掌` : v.phase === 'council' ? '朝議中：可察看情報、送奏摺' : v.phase === 'seal' ? '蓋印中：請至朝堂' : rd ? '已施政完畢，等候對方' : '');
   }
-  secret(v) { return v.events.filter(e => e.aud === this.role).map(e => `<div class="card secret ev">${evPic(e.key)}<h4>${esc(e.title)}<em>只有你知道</em></h4><p>${esc(e.text)}</p><div class="col">${[['a', e.a], ['b', e.b]].map(([k, o]) => B({ type: 'vote', id: e.id, v: k }, esc(o.t), { sub: esc(o.d) })).join('')}${e.share ? B({ type: 'vote', id: e.id, v: 'share' }, '告訴對方', { sub: esc(e.share), cls: 'good' }) : ''}</div></div>`).join(''); }
+  secret(v) { return v.events.filter(e => e.aud === this.role).map(e => `<div class="card secret ev">${evPic(e.key)}<h4>${esc(e.title)}<em>只有你知道</em></h4><p>${esc(e.text)}</p><div class="col">${[['a', e.a], ['b', e.b]].map(([k, o]) => B({ type: 'vote', id: e.id, v: k }, esc(o.t), { sub: esc(o.d) + (e.poor?.[k] ? '・國庫不足' : ''), dis: !!e.poor?.[k] })).join('')}${e.share ? B({ type: 'vote', id: e.id, v: 'share' }, '告訴對方', { sub: esc(e.share), cls: 'good' }) : ''}</div></div>`).join(''); }
 
   // ───── 相國 ─────
   p_cities(v) {

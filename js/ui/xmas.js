@@ -33,8 +33,10 @@ export const FOX = `<svg class="xfox" viewBox="0 0 120 120" aria-hidden="true"><
 <g stroke="#2b2219" stroke-width="1.6"><rect x="80" y="88" width="20" height="16" fill="#d9a441"/><rect x="78" y="84" width="24" height="6" fill="#e6b452"/><path d="M90 84 V104" stroke="#a52a20" stroke-width="3"/></g>
 <path d="M90 84 Q84 76 86 82 M90 84 Q96 76 94 82" fill="none" stroke="#a52a20" stroke-width="2"/></svg>`;
 
+// 活動倒數（第 18 版）：真實日期在活動期間才顯示；強開（?xmas=1）的其他日子不顯示
+export function xmasLeft(d = new Date()) { if (d.getMonth() !== 11 || d.getDate() < 20 || d.getDate() > 26) return ''; const n = 27 - d.getDate(); return `<em class="xleft">${n === 1 ? '最後一天' : `剩 ${n} 天`}</em>`; }
 export function xmasBanner() {
-  return XMAS ? `<div class="xbanner">${FOX}<div><b>雪夜賀歲・聖誕限定</b><small>12/20–12/26　期間開新局，第二季會有戴紅帽的白狐仙送來賀禮</small></div></div>` : '';
+  return XMAS ? `<div class="xbanner">${FOX}<div><b>雪夜賀歲・聖誕限定${xmasLeft()}</b><small>12/20–12/26　期間開新局，第二季會有戴紅帽的白狐仙送來賀禮</small></div></div>` : '';
 }
 
 // 結局卡（活動期間）：頂端紅綢白狐題簽；勝利結局的背景換成雪夜慶功圖 end_xmas（main.js）
