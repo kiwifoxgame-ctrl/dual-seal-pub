@@ -1,4 +1,5 @@
 // 全部以 WebAudio 即時合成：古琴（Karplus-Strong）、笛、鼓。無外部音檔
+import { XMAS } from './xmas.js';
 let ac = null, mus, sfxG, hushed = false, mode = 'calm', next = 0, beat = 0, phrase = [], cur = 5;
 const cache = {}, SC = [50, 52, 55, 57, 59, 62, 64, 67, 69, 71, 74];
 export const vol = { m: 0.5, s: 0.7 }; try { const o = JSON.parse(localStorage.getItem('ds_vol') || '{}'); for (const k of ['m', 's']) if (Number.isFinite(o?.[k])) vol[k] = Math.min(1, Math.max(0, o[k])); } catch { /* 設定損毀或無痕模式：用預設音量 */ }
@@ -30,6 +31,8 @@ function flute(n, t, d, vol_) {
   o.frequency.value = hz(n); o2.frequency.value = hz(n) * 2; h.gain.value = 0.18; l.frequency.value = 5.2; lg.gain.value = hz(n) * 0.008; l.connect(lg); lg.connect(o.frequency); o.connect(v); o2.connect(h).connect(v);
   v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol_, t + 0.18); v.gain.setValueAtTime(vol_, t + d * 0.7); v.gain.linearRampToValueAtTime(0, t + d); v.connect(mus); for (const x of [o, o2, l]) { x.start(t); x.stop(t + d + 0.05); }
 }
+// 風鈴（聖誕活動「雪夜」期間的平時配樂）：三個不和諧泛音的金屬鈴，高音、很輕、尾音長
+function chime(n, t, g) { const f = hz(n); for (const [m, a, d] of [[1, 1, 2.4], [2.76, 0.4, 1.3], [5.4, 0.16, 0.6]]) { const o = ac.createOscillator(), v = ac.createGain(); o.frequency.value = f * m; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g * a, t + 0.006); v.gain.exponentialRampToValueAtTime(0.0005, t + d); o.connect(v).connect(mus); o.start(t); o.stop(t + d + 0.05); } }
 function drum(t, g, f = 95, out = mus) { const o = ac.createOscillator(), v = ac.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.42, t + 0.22); v.gain.setValueAtTime(g, t); v.gain.exponentialRampToValueAtTime(0.001, t + 0.45); o.connect(v).connect(out); o.start(t); o.stop(t + 0.5); }
 function noise(t, d, g, f) { const b = ac.createBuffer(1, Math.ceil(ac.sampleRate * d), ac.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / x.length) ** 2; const s = ac.createBufferSource(), v = ac.createGain(), q = ac.createBiquadFilter(); s.buffer = b; q.type = 'bandpass'; q.frequency.value = f; v.gain.value = g; s.connect(q).connect(v).connect(sfxG); s.start(t); }
 function sched() {
@@ -43,6 +46,7 @@ function sched() {
     } else {
       if (beat % 16 === 0) { phrase = Array.from({ length: 16 }, (_, i) => r() < (i % 4 === 0 ? 0.9 : 0.32)); pluck(SC[[0, 2, 3][Math.floor(r() * 3)]] - 12, next, 0.3); }
       if (phrase[beat % 16]) { cur = Math.max(1, Math.min(10, cur + Math.floor(r() * 5) - 2)); pluck(SC[cur], next, 0.16 + r() * 0.14, mus, r() < 0.25 ? 2 : 0); }
+      if (XMAS && beat % 16 === 8 && r() < 0.6) { let t = next; const k = 2 + Math.floor(r() * 3); for (let i = 0; i < k; i++) { chime(SC[5 + Math.floor(r() * 6)] + 12, t, 0.028 - i * 0.004); t += 0.08 + r() * 0.14; } }
       if (beat % 32 === 20 && r() < 0.75) { let t = next; for (let i = 0; i < 3; i++) { const d = 0.8 + r() * 1.2; flute(SC[5 + Math.floor(r() * 5)], t, d, 0.04); t += d; } } next += 0.52;
     }
     beat++;

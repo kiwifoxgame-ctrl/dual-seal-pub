@@ -217,3 +217,18 @@ html.xmas .end-in{border-color:#a52a20;box-shadow:0 0 0 2px #c9973a,0 20px 70px 
 }
 .xbanner .xleft{display:inline-block;margin-left:10px;padding:0 9px;border-radius:10px;background:#fbeed3;color:#8a2219;font:700 calc(12.5px*var(--fs)) var(--sans);letter-spacing:.04em;vertical-align:2px;font-style:normal;white-space:nowrap}
 @media(max-width:480px){.xbanner{position:relative}.xbanner .xleft{position:absolute;top:-9px;right:14px;margin:0;box-shadow:0 0 0 1px #c9973a}}
+/* 見聞錄（seen.js）：遇過的事件插圖 */
+.sheet.seen{width:min(calc(920px*var(--fs)),100%)}
+ul.seen{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 14px}
+.sc{display:flex;flex-direction:column;gap:3px;text-align:center;min-width:0}.sc b{font:700 calc(16px*var(--fs)) var(--kai);overflow-wrap:anywhere;line-height:1.25}.sc small{color:var(--dim);font-size:calc(12px*var(--fs))}.sc:not(.on) b{color:#9a8a68;letter-spacing:.2em}
+.sc>button,.sq{display:block;width:100%;height:clamp(64px,15vh,136px);padding:0;border:2px solid #5d4526;border-radius:3px;overflow:hidden;background:#d9c79b;box-shadow:0 2px 6px #0003,inset 0 0 0 2px #f7eed855}
+.sc>button{cursor:zoom-in;transition:transform .15s,box-shadow .15s}.sc>button:hover{transform:translateY(-2px);box-shadow:0 6px 14px #0004}.sc img{width:100%;height:100%;object-fit:cover;display:block}
+.sq{display:grid;place-items:center;border-color:#a8946a;border-style:dashed;background:radial-gradient(circle at 50% 50%,#efe3c2 0 30%,transparent 70%),repeating-linear-gradient(135deg,#e6d6ab 0 7px,#dccb9c 7px 14px)}
+.sq span{width:46px;height:46px;display:grid;place-items:center;border:2px solid #b4a07399;border-radius:6px;color:#b4a073;font:700 26px var(--kai);transform:rotate(-6deg)}
+.xmas .sc.on>button{border-color:#7d1f17;box-shadow:0 0 0 2px #c9973a,0 2px 6px #0003}
+.modal.seenbig{cursor:zoom-out}.seenbig figure{margin:0;max-width:min(960px,94vw);background:#f4ead0;border:3px solid #5d4526;border-radius:4px;box-shadow:0 10px 40px #000a;overflow:hidden;animation:heroin .28s ease-out}.seenbig img{display:block;width:100%;max-height:78vh;object-fit:contain;background:#1a140c}.seenbig figcaption{font:700 calc(22px*var(--fs)) var(--kai);text-align:center;padding:8px 12px}
+.xmas .seenbig figure{border-color:#7d1f17;box-shadow:0 0 0 3px #c9973a,0 10px 40px #000a}
+@media(max-width:640px){ul.seen{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sc>button,.sq{height:clamp(60px,12vh,120px)}}
+@media(max-height:480px) and (min-width:640px){.sc>button,.sq{height:22vh}ul.seen{gap:6px 12px}}
+.sheet.seen .dtabs{flex-wrap:wrap}.sheet.seen .dtabs .slip{flex:1 1 0;min-width:min-content}
+@media(max-width:640px){.sheet.seen .dtabs .slip{flex-basis:28%}}
