@@ -199,3 +199,9 @@ html.xmas .ev>.evpic::after{content:'';position:absolute;inset:0;z-index:1;point
  animation:evsnow 14s linear infinite}
 @keyframes evsnow{to{background-position:30px 180px,10px 150px,0 0}}
 @media(prefers-reduced-motion:reduce){html.xmas .ev>.evpic::after{animation:none}}
+
+/* 聖誕結局卡：紅金邊、頂端題簽 */
+html.xmas .end-in{border-color:#a52a20;box-shadow:0 0 0 2px #c9973a,0 20px 70px #000b;position:relative}
+.xend{display:flex;align-items:center;gap:10px;margin:-8px auto 10px;padding:4px 14px 4px 4px;width:fit-content;max-width:100%;text-align:left;background:linear-gradient(90deg,#7d1f17,#a52a20 30%,#a52a20 70%,#7d1f17);border:1px solid #c9973a;border-radius:40px;box-shadow:inset 0 0 0 2px #c9973a55;color:#fbeed3}
+.xend .xfox{width:44px;height:44px;flex:none}.xend b{display:block;font-family:var(--kai);font-size:calc(16px*var(--fs));letter-spacing:.1em;color:#ffe3a3}.xend small{display:block;font-size:calc(12px*var(--fs));opacity:.92;line-height:1.35}
+@media(max-width:820px){.xend .xfox{width:36px;height:36px}}

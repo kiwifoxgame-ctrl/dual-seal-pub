@@ -37,6 +37,11 @@ export function xmasBanner() {
   return XMAS ? `<div class="xbanner">${FOX}<div><b>雪夜賀歲・聖誕限定</b><small>12/20–12/26　期間開新局，第二季會有戴紅帽的白狐仙送來賀禮</small></div></div>` : '';
 }
 
+// 結局卡（活動期間）：頂端紅綢白狐題簽；勝利結局的背景換成雪夜慶功圖 end_xmas（main.js）
+export function xmasEnd(fail) {
+  return XMAS ? `<div class="xend">${FOX}<div><b>${fail ? '雪夜賀歲・來年再起' : '雪夜賀歲・天下同慶'}</b><small>${fail ? '雪夜雖長，春天總會來。白狐仙祝兩位來年再整山河。' : '瑞雪兆豐年，萬家燈火共賀太平。'}</small></div></div>` : '';
+}
+
 // 地圖城池（已 translate／scale 到城池座標）：屋頂積雪；國都掛兩盞會晃的燈籠，城左立一棵聖誕樹、樹下兩盒禮物
 export function xmasCity(g, t, capital, roofs) {
   if (!XMAS) return;
