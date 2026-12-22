@@ -21,7 +21,7 @@ export const TABS = { chancellor: { cities: '城池', state: '國政', supply: '
 /** 城池場景橫幅：依地形，平原冬季換雪景 */
 export const art = n => `art/${n}.${window.DS_ART || 'jpg'}`;
 // 事件插圖（第 15 版）：朝堂事件卡與側欄密報卡頂端的橫幅；聖誕活動期間 CSS 會在圖上加落雪（html.xmas .evpic::after）
-const EVPIC = {bribe: 70, debate: 72, deserters: 55, drought: 80, embezzle: 55, flood: 80, granary: 50, harvest: 50, heir: 85, locust: 45, merchants: 60, mutiny: 85, peace: 60, petition: 80, plague: 70, poach: 70, recommend: 55, refugees: 80, slander: 85, spy: 50, talent: 92, traitor: 45};   // 值＝橫幅取景高度（object-position y %）
+const EVPIC = {xlantern: 70, exam: 55, rhyme: 70, comet: 18, bribe: 70, debate: 72, deserters: 55, drought: 80, embezzle: 55, flood: 80, granary: 50, harvest: 50, heir: 85, locust: 45, merchants: 60, mutiny: 85, peace: 60, petition: 80, plague: 70, poach: 70, recommend: 55, refugees: 80, slander: 85, spy: 50, talent: 92, traitor: 45};   // 值＝橫幅取景高度（object-position y %）
 export const evPic = k => (Object.hasOwn(EVPIC, k) ? `<div class="evpic"><img src="${art('ev_' + k)}" alt="" loading="lazy" style="object-position:50% ${EVPIC[k]}%"></div>` : '');
 export const sceneKey = (terrain, winter) => (winter && terrain === 'plain' ? 'snow' : terrain);
 export const SCENE_Y = { plain: 0.8, water: 0.6, mountain: 0.5, snow: 0.45, desert: 0.42 }; // 各場景圖的看點在圖高的幾成處（橫幅與戰場遠景以此取景）

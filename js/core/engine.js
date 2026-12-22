@@ -709,6 +709,7 @@ function startCouncil(s, first) {
   for (const k in s.scouts) if (s.scouts[k] <= s.turn) delete s.scouts[k];
   if (!first) {
     if (s.xmas === 1 && addEvent(s, 'xmas')) s.xmas = 2;
+    else if (s.xmas === 2 && s.turn % 4 === 3 && addEvent(s, 'xlantern')) s.xmas = 3;   // 第 16 版：收過賀禮後的第一個冬季送「雪夜燈市」
     if (s.suspicion >= 70 && rnd(s) < 0.35) addEvent(s, 'traitor', {}); else if (s.suspicion >= 40 && rnd(s) < 0.3) addEvent(s, 'slander', {});
     for (const n of atWar(s)) if (s.turn - s.nations[n].warSince >= 4 && troops(s, n) < troops(s) * 0.6 && rnd(s) < 0.18) { addEvent(s, 'peace', { nation: n }); break; }
     if (s.scenario !== 'tutorial' || s.turn >= 3) {
