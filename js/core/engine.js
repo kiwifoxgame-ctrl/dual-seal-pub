@@ -688,7 +688,8 @@ function endSeason(s) {
   heroSeason(s, { rnd: () => rnd(s), log: (t, a, k) => log(s, t, a, k), role: r => ROLE[r] });
   workSeason(s, { log: (t, a, k) => log(s, t, a, k) });
   const m = nationMorale(s);
-  s.history.push({ t: s.turn, gold: Math.round(s.gold), food: Math.round(s.food), morale: Math.round(m), cities: mine(s).length, troops: Math.round(troops(s)), susp: Math.round(s.suspicion) });
+  const own = {}; for (const c of Object.values(s.cities)) if (c.owner) own[c.owner] = (own[c.owner] || 0) + 1;   // 第 22 版：列國消長（各國城池數），x＝聖誕活動進度（國勢圖標出賀禮／燈市那一季）
+  s.history.push({ t: s.turn, gold: Math.round(s.gold), food: Math.round(s.food), morale: Math.round(m), cities: mine(s).length, troops: Math.round(troops(s)), susp: Math.round(s.suspicion), own, ...(s.xmas ? { x: s.xmas } : {}) });
   if (checkOver(s, m)) return;
   s.turn++; if (s.turn % 8 === 0) { s.autocracy = { chancellor: 2, general: 2 }; log(s, `改元「${eraName(s)}」，雙璽專斷之權重置。`); }
   startCouncil(s, false);
