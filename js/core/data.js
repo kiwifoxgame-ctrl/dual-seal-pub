@@ -101,6 +101,8 @@ export const DISCIPLINE = { strict: { name: '秋毫無犯' }, normal: { name: '�
 export const STRATAGEM = {
   none: { name: '無', desc: '' }, grain: { name: '急調糧草', desc: '花 12 糧，此戰我軍士氣 +20' }, sow: { name: '離間計', desc: '花 25 金，敵軍戰力 −15%' },
   letter: { name: '勸降書', desc: '花 8 威望，敵軍士氣低時可能不戰而降' }, comfort: { name: '安撫戰區', desc: '花 15 金，戰後民心損失減半' },
+  // 第 24 版：火攻（只在我軍攻城時用；城破後城中人口與存糧受損）
+  fire: { name: '火攻', desc: '花 18 金 8 糧，我軍攻城時守軍戰力 −20%；城破後人口 −8%、存糧減半' },
 };
 export const MEMO = {
   need_food: { icon: '糧', text: '此處糧盡，速運糧草！', req: 1 }, need_troops: { icon: '兵', text: '此地危急，請發兵救援！', req: 1 }, need_men: { icon: '徵', text: '兵力不足，請放寬徵兵上限', req: 1 },

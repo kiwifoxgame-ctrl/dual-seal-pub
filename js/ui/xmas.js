@@ -43,7 +43,7 @@ export const FOX = `<svg class="xfox" viewBox="0 0 120 120" aria-hidden="true"><
 // 活動倒數（第 18 版）：真實日期在活動期間才顯示；強開（?xmas=1）的其他日子不顯示
 export function xmasLeft(d = new Date()) { if (d.getMonth() !== 11 || d.getDate() < 20 || d.getDate() > 26) return ''; const n = 27 - d.getDate(); return `<em class="xleft">${n === 1 ? '最後一天' : `剩 ${n} 天`}</em>`; }
 export function xmasBanner() {
-  return XMAS ? `<div class="xbanner">${FOX}<div><b>${EVE === 24 ? '平安夜・白狐仙夜巡' : EVE === 25 ? '聖誕快樂・萬家燈火' : '雪夜賀歲・聖誕限定'}${xmasLeft()}</b><small>12/20–12/26　期間開新局，第二季會有戴紅帽的白狐仙送來賀禮</small></div></div>` : '';
+  return XMAS ? `<div class="xbanner">${FOX}<div><b>${EVE === 24 ? '平安夜・白狐仙夜巡' : EVE === 25 ? '聖誕快樂・萬家燈火' : '雪夜賀歲・聖誕限定'}${xmasLeft()}</b><small>12/20–12/26　期間開新局，第二季會有戴紅帽的白狐仙送來賀禮，入冬後還有雪夜燈市</small></div></div>` : '';
 }
 
 // 結局卡（活動期間）：頂端紅綢白狐題簽；勝利結局的背景換成雪夜慶功圖 end_xmas（main.js）

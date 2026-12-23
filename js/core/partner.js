@@ -100,7 +100,7 @@ function chancellor(s, persona) {
   const ns = Object.keys(s.nations).filter(n => alive(s, n) && !['vassal', 'war'].includes(s.nations[n].status)); for (const n of ns) if (!s.nations[n].trade && s.nations[n].rel >= 10) A({ type: 'trade', nation: n });
   if (s.gold > reserve + 45) { const t = ns.sort((a, b) => Math.abs(s.nations[a].rel - 25) - Math.abs(s.nations[b].rel - 25))[0]; if (t) A({ type: 'gift', nation: t }); }
   if (war && s.gold > reserve + 70) A({ type: 'sow', nation: atWar(s)[0] });
-  for (const a of armiesOf(s, ME)) { if (!a.auto) A({ type: 'auto', army: a.id }); A({ type: 'strat', army: a.id, v: !war ? 'none' : s.gold > 110 ? 'sow' : s.food > troops(s) * 1.2 + 12 ? 'grain' : 'none' }); if (!inCore(s, a) && a.food < total(a) * 0.5) { const R = supplyRoute(s, a.id); if (R && R.risk > 0.3) say(s, 'chancellor', { text: `往${a.name}軍的糧道風險 ${Math.round(R.risk * 100)}%，請派兵護糧。`, city: R.path.slice(1).find(id => !armiesAt(s, id).length) }); else A({ type: 'dispatch', army: a.id }); } }
+  for (const a of armiesOf(s, ME)) { if (!a.auto) A({ type: 'auto', army: a.id }); A({ type: 'strat', army: a.id, v: !war ? 'none' : s.gold > 110 ? 'sow' : a.order && s.gold > 70 && s.food > troops(s) * 1.2 + 20 ? 'fire' : s.food > troops(s) * 1.2 + 12 ? 'grain' : 'none' }); if (!inCore(s, a) && a.food < total(a) * 0.5) { const R = supplyRoute(s, a.id); if (R && R.risk > 0.3) say(s, 'chancellor', { text: `往${a.name}軍的糧道風險 ${Math.round(R.risk * 100)}%，請派兵護糧。`, city: R.path.slice(1).find(id => !armiesAt(s, id).length) }); else A({ type: 'dispatch', army: a.id }); } }
   if (starving && troops(s) > 12) say(s, 'chancellor', { key: 'stop' });
 }
 function general(s, persona) {

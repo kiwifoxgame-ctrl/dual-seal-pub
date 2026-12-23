@@ -580,6 +580,7 @@ function startFight(s, q) {
     const st = pm.map(a => a.strat), used = [], mA = q.by === ME, boost = k => { if (mA) A *= k; else B *= k; }, foeMul = k => { if (mA) B *= k; else A *= k; };
     const pay = (k, g, fd, p) => { if (!st.includes(k) || s.gold < g || s.food < fd || s.prestige < p) return false; s.gold -= g; s.food -= fd; s.prestige -= p; used.push(D.STRATAGEM[k].name); return true; };
     if (pay('grain', 0, 12, 0)) boost(1.12); if (pay('sow', 25, 0, 0)) foeMul(0.85); if (pay('comfort', 15, 0, 0)) f.comfort = true;
+    if (mA && pay('fire', 18, 8, 0)) { foeMul(0.8); f.fire = true; }
     if (pay('letter', 0, 0, 8)) {
       const foes = mA ? defs : atts, m = foes.length ? foes.reduce((t, a) => t + a.morale, 0) / foes.length : 40;
       if (rnd(s) < (70 - m) / 60 && (!mA || A > B * 0.7)) { log(s, `相國一紙勸降書，${NATIONS[mA ? c.owner : q.by].name}軍倒戈卸甲！`, 'both', 'good'); for (const x of foes) lose(s, x, 0.7); applyFight(s, f, { attLoss: 0, defLoss: 0, result: mA ? 'win' : 'repelled' }); return; }
@@ -605,7 +606,7 @@ export function applyFight(s, f, r) {
     if (me === 'def') c.calm = clamp(c.calm - (f.comfort ? 3 : 6));
   }
   const dm = { win: [8, -20], hold: [-6, -8], repelled: [-20, 8] }[res]; for (const a of la) a.morale = clamp(a.morale + dm[0], 5); for (const a of ld) a.morale = clamp(a.morale + dm[1], 5);
-  if (res === 'win' && !f.raid) return capture(s, f.city, la, f.comfort);
+  if (res === 'win' && !f.raid) { if (f.fire) { c.pop = Math.round(c.pop * 0.92); c.grain *= 0.5; log(s, `${nm}城中火起，煙焰蔽天，城破而倉廩半焚。`, 'both', 'war'); } return capture(s, f.city, la, f.comfort); }
   if (res === 'win') {
     c.pop = Math.round(c.pop * 0.95); c.calm = clamp(c.calm - 14); c.grain *= 0.5;
     if (f.vs === ME) { const g = Math.min(s.gold, 12 + Math.round(rnd(s) * 14)); s.gold -= g; log(s, `${nm}遭劫掠，失金 ${Math.round(g)}，賊騎呼嘯而去。`, 'both', 'bad'); }
