@@ -247,3 +247,8 @@ ul.seen{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-col
 .tr-x{stroke:#b8322a;stroke-width:1.2;stroke-dasharray:3 2;opacity:.75;vector-effect:non-scaling-stroke}
 .tr-fk{margin:5px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font:calc(12px*var(--fs)) var(--sans);color:#8a2b22}.tr-fk i{width:12px;height:0;border-top:1.5px dashed #b8322a;flex:none}.tr-fk b{color:var(--dim);font-weight:400}
 .trend.sm .tr-r svg{height:calc(36px*var(--fs))}.trend.sm .tr-fk{margin-top:3px}
+
+/* 第 26 版：寬 821–1100px（手機橫放、小平板）單欄頂端數值列——原本中文數值互相重疊、英日文超出到選單鈕底下 */
+@media(min-width:821px) and (max-width:1100px){.single #gauge,html.lang-en .single #gauge{padding:5px 80px 5px 8px;gap:4px}html.lang-ja .single #gauge{padding-right:90px}html.lang-en .single #gauge{padding-right:84px}:root:has(#link:not([hidden])) .single #gauge{padding-right:170px}
+.single .gauge,html.lang-en .single .gauge,html.lang-ja .single .gauge{flex:1 1 auto;min-width:min-content;padding:3px 5px;column-gap:3px}.single .gauge span,html.lang-en .single .gauge span{font-size:calc(12.5px*var(--fs))}.single .gauge b,html.lang-en .single .gauge b{font-size:calc(15px*var(--fs))}.single .gauge small{font-size:calc(10px*var(--fs))}
+.single #gauge .date{padding:2px}.single #gauge .date b{font-size:calc(15px*var(--fs))}.single #gauge .date small{font-size:calc(12px*var(--fs))}}

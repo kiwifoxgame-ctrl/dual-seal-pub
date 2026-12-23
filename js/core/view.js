@@ -1,6 +1,6 @@
 // 資訊不對稱：依職位過濾狀態。伺服器只送過濾後的版本，前端拿不到對方的情報
 import { ADJ, CITY } from './data.js';
-import { forecast, nationMorale, population, troops, quotaMax, supplyRoute, vassalScore, dateText, eraName, capitalsHeld, cityMorale, proposalDesc, inCore, payable } from './engine.js';
+import { forecast, nationMorale, population, troops, quotaMax, supplyRoute, vassalScore, dateText, eraName, capitalsHeld, cityMorale, proposalDesc, inCore, payable, farmHelp } from './engine.js';
 import { total } from './combat.js';
 import { familyView } from './family.js';
 import { heroesView } from './heroes.js';
@@ -34,7 +34,7 @@ export function viewFor(s, role) {
   }
   for (const a of Object.values(s.armies)) {
     if (a.owner === ME) {
-      const o = v.armies[a.id] = { id: a.id, owner: ME, name: a.name, at: a.at, units: a.units, n: r1(total(a)), morale: Math.round(a.morale), train: r1(a.train), skill: a.skill, food: r1(a.food), seasons: r1(a.food / Math.max(0.1, total(a) * 0.5)), order: a.order, siegeOf: a.siegeOf, stance: a.stance, personal: a.personal, strat: a.strat, auto: a.auto, rest: a.rest >= s.turn, core: inCore(s, a), route: s.routes[a.id] || 'safe' };
+      const o = v.armies[a.id] = { id: a.id, owner: ME, name: a.name, at: a.at, units: a.units, n: r1(total(a)), morale: Math.round(a.morale), train: r1(a.train), skill: a.skill, food: r1(a.food), seasons: r1(a.food / Math.max(0.1, total(a) * 0.5)), order: a.order, siegeOf: a.siegeOf, stance: a.stance, personal: a.personal, strat: a.strat, auto: a.auto, rest: a.rest >= s.turn, core: inCore(s, a), route: s.routes[a.id] || 'safe', farm: a.stance === 'farm' && !a.order ? Math.round(farmHelp(s, s.cities[a.at]) * 100) : 0 };
       if (!o.core || a.order) { const R = supplyRoute(s, a.id, o.route); o.supply = R ? { path: R.path, risk: Math.round(R.risk * 100) } : null; }
     } else if (gen && vis.has(a.at)) { const sc = s.scouts[a.at] !== undefined; v.armies[a.id] = { id: a.id, owner: a.owner, name: a.name, at: a.at, n: sc ? r1(total(a)) : Math.max(1, Math.round(total(a) / 5) * 5), units: sc ? a.units : null, morale: sc ? Math.round(a.morale) : null, siegeOf: a.siegeOf, order: sc && a.order ? a.order : null, approx: !sc }; }
     else if (!gen && a.siegeOf && s.cities[a.siegeOf].owner === ME) v.armies[a.id] = { id: a.id, owner: a.owner, name: a.name, at: a.at, n: null, siegeOf: a.siegeOf };

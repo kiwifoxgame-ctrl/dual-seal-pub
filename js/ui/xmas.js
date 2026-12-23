@@ -52,8 +52,16 @@ export function xmasEnd(fail) {
 }
 
 // 地圖城池（已 translate／scale 到城池座標）：屋頂積雪；國都掛兩盞會晃的燈籠，城左立一棵聖誕樹、樹下兩盒禮物
-export function xmasCity(g, t, capital, roofs) {
+export function xmasCity(g, t, capital, roofs, ours) {
   if (!XMAS) return;
+  if (EVE && ours && !capital) { // 第 26 版「萬家燈火」：平安夜／聖誕節，我方每座城的城牆右側斜挑一竿紅燈籠
+    const m = g.getTransform(), a = Math.sin(t / 600 + m.e * 0.01) * 0.16; g.save(); g.lineCap = 'round'; g.strokeStyle = '#4a3220'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(19, -1); g.lineTo(25.5, -15); g.stroke();
+    g.translate(25.5, -15); g.rotate(a); g.lineWidth = 0.8; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 2.4); g.stroke();
+    g.fillStyle = '#c9973a'; g.fillRect(-1.9, 2.2, 3.8, 1.4); g.fillStyle = '#c0392b'; g.strokeStyle = '#6b1a12'; g.lineWidth = 0.8; g.beginPath(); g.ellipse(0, 7.6, 4, 4.4, 0, 0, 7); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(107,26,18,.55)'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(0, 3.4); g.quadraticCurveTo(-2.4, 7.6, 0, 11.8); g.moveTo(0, 3.4); g.quadraticCurveTo(2.4, 7.6, 0, 11.8); g.stroke();
+    g.fillStyle = `rgba(255,200,104,${0.45 + 0.25 * Math.sin(t / 310 + m.f * 0.02)})`; g.beginPath(); g.ellipse(-1, 6.8, 1.6, 2.4, 0, 0, 7); g.fill();
+    g.fillStyle = '#c9973a'; g.fillRect(-1.9, 11.6, 3.8, 1.3); g.strokeStyle = '#c9973a'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(0, 12.9); g.lineTo(0, 16); g.stroke(); g.restore();
+  }
   g.save(); g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 2.6;
   for (const [ry, w] of roofs) { g.beginPath(); g.moveTo(-w * 0.62, ry - 4.2); g.quadraticCurveTo(-w * 0.45, ry - 6.6, -w * 0.33, ry - 7); g.lineTo(w * 0.33, ry - 7); g.quadraticCurveTo(w * 0.45, ry - 6.6, w * 0.62, ry - 4.2); g.stroke(); }
   if (capital) tree(g, t, -33, 14);
