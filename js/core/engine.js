@@ -646,8 +646,9 @@ function people(s) {
   for (const c of mine(s)) {
     const g = armiesAt(s, c.id), guard = g.length > 0, n = CITY[c.id].name, ratio = c.grain / Math.max(1, c.pop * 0.1);
     let w = T[c.exempt > 0 ? 'low' : s.tax].warm + (s.quota >= 20 ? -3 : s.quota >= 15 ? -1.5 : 0) - (draft > 0.14 ? 2 : 0) - (has('jinjiu') ? 1 : 0) + (s.reform === 'juntian' ? 2 : 0), k = s.discipline === 'strict' ? 1 : 0, l = (has('keju') ? 1.5 : 0) + (workIs(s, 'academy') ? 1 : 0) - (s.reform === 'jungong' ? 0.5 : 0);
-    if (c.grain <= 0) { const big = -c.grain > c.pop * 0.05; c.grain = 0; w -= big ? 14 : 7; c.pop = Math.round(c.pop * (big ? 0.96 : 0.99)); log(s, `${n}糧倉見底，民有饑色。`, 'chancellor', 'bad'); } else w += ratio > 3 ? 3 : ratio > 1.5 ? 1 : -2;
-    c.order = clamp(c.order - 3 + (guard ? 8 : 0) + (has('baojia') ? 4 : 0) + (c.warm < 30 ? -6 : c.warm > 60 ? 2 : 0) - (c.bandits ? 4 : 0)); // 護境：駐軍提升治安
+    if (has('changping') && (season(s) === 3 || season(s) === 0)) w += 1.5; // 常平倉：青黃不接時平價出糧
+    if (c.grain <= 0) { const big = -c.grain > c.pop * 0.05; c.grain = 0; w -= (big ? 14 : 7) * (has('changping') ? 0.5 : 1); c.pop = Math.round(c.pop * (big ? 0.96 : 0.99)); log(s, `${n}糧倉見底，民有饑色。`, 'chancellor', 'bad'); } else w += ratio > 3 ? 3 : ratio > 1.5 ? 1 : -2;
+    c.order = clamp(c.order - 3 + (guard ? 8 : 0) + (guard && has('liwu') ? 3 : 0) + (has('baojia') ? 4 : 0) + (c.warm < 30 ? -6 : c.warm > 60 ? 2 : 0) - (c.bandits ? 4 : 0)); // 護境：駐軍提升治安
     if (heroIs(s, 'yan')) c.order = clamp(c.order + 2);
     if (guardian(s, c.id)) { c.order = clamp(c.order + 3); l += 1; } if (guard && spouseIs(s, 'haoxia')) c.order = clamp(c.order + 3); if (spouseIs(s, 'renxin')) w += 1.5; // 家族加成
     const hunt = g.find(a => a.stance === 'bandit');
@@ -687,6 +688,7 @@ function endSeason(s) {
   familySeason(s, { rnd: () => rnd(s), log: (t, a, k) => log(s, t, a, k) });
   heroSeason(s, { rnd: () => rnd(s), log: (t, a, k) => log(s, t, a, k), role: r => ROLE[r] });
   workSeason(s, { log: (t, a, k) => log(s, t, a, k) });
+  if (s.edicts.includes('liwu')) for (const a of armiesOf(s, ME)) a.morale = clamp(a.morale + 3); // 勵武令
   const m = nationMorale(s);
   const own = {}; for (const c of Object.values(s.cities)) if (c.owner) own[c.owner] = (own[c.owner] || 0) + 1;   // 第 22 版：列國消長（各國城池數），x＝聖誕活動進度（國勢圖標出賀禮／燈市那一季）
   s.history.push({ t: s.turn, gold: Math.round(s.gold), food: Math.round(s.food), morale: Math.round(m), cities: mine(s).length, troops: Math.round(troops(s)), susp: Math.round(s.suspicion), own, ...(s.xmas ? { x: s.xmas } : {}) });

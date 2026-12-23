@@ -3,6 +3,7 @@
 import { EVENTS } from '../core/events.js';
 import { esc, art, EVPIC } from './pane.js';
 import { mergeDeeds } from './deedstore.js';
+import { FOX } from './xmas.js';
 export const SEEN = {
   sky: ['天時', ['drought', 'flood', 'locust', 'harvest', 'plague', 'comet']],
   folk: ['民情', ['refugees', 'petition', 'merchants', 'rhyme', 'deserters', 'exam']],
@@ -36,8 +37,10 @@ export function seenHTML(back) {
   const o = load(), n = got(o).length;
   return `<h2>見聞錄</h2><p class="drank"><b>見聞 ${n}／${SEEN_TOTAL}</b><small>朝堂上遇過的大事都收在這裡，點圖可放大</small></p>
 <div class="seg dtabs">${Object.entries(SEEN).map(([g, [t, l]]) => `<button class="slip ${g === tab ? 'on' : ''}" data-m="seentab" data-v="${g}">${t}<small>${l.filter(k => o.done['ev_' + k]).length}／${l.length}</small></button>`).join('')}</div>
-<ul class="seen">${SEEN[tab][1].map(k => card(k, o)).join('')}</ul><div class="row">${back}</div>`;
+<ul class="seen">${SEEN[tab][1].map(k => card(k, o)).join('')}</ul>${tab === 'fest' && SEEN.fest[1].every(k => o.done['ev_' + k]) ? FEST_DONE : ''}<div class="row">${back}</div>`;
 }
+// 第 23 版：時令卷收齊（賀禮＋燈市）時，卷末蓋一枚白狐仙題簽；活動結束後照樣看得到
+const FEST_DONE = `<p class="sfest">${FOX}<span><b>時令卷成・雪夜同慶</b><small>白狐仙送來的兩件雪夜大事都已收進見聞錄</small></span></p>`;
 /** 放大看一張（點任何地方關掉） */
 export function seenBig(k) {
   if (!ALL.includes(k) || !load().done['ev_' + k] || document.querySelector('.modal.seenbig')) return;

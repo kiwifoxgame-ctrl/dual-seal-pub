@@ -85,6 +85,8 @@ export const EDICTS = {
   quannong: { name: '勸農令', cost: 6, desc: '糧產 +15%；每季 6 金' }, keju: { name: '開科舉', cost: 10, desc: '各城歸心每季 +1.5；每季 10 金' },
   jinjiu: { name: '禁酒令', cost: 0, desc: '糧產 +8%；溫飽每季 −1' }, junshu: { name: '均輸令', cost: 4, desc: '商稅 +25%；每季 4 金' },
   baojia: { name: '保甲法', cost: 5, desc: '治安每季 +4；每季 5 金' },
+  // 第 23 版：常平倉（相國的荒年保險）、勵武令（將軍的士氣與駐防）
+  changping: { name: '常平倉', cost: 3, desc: '冬春溫飽每季 +1.5；糧倉見底的損失減半；每季 3 金' }, liwu: { name: '勵武令', cost: 6, desc: '各軍士氣每季 +3；駐軍之城治安每季 +3；每季 6 金' },
 };
 export const REFORMS = {
   jiufa: { name: '承天舊法', desc: '先王舊制，無特殊效果' }, juntian: { name: '均田制', desc: '糧產 +12%、溫飽每季 +2、賦稅 −10%' },
