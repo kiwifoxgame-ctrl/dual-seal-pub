@@ -92,6 +92,8 @@ export const REFORMS = {
   jiufa: { name: '承天舊法', desc: '先王舊制，無特殊效果' }, juntian: { name: '均田制', desc: '糧產 +12%、溫飽每季 +2、賦稅 −10%' },
   zhongshang: { name: '重商制', desc: '商稅 +45%、糧產 −10%' }, tuntian: { name: '屯田制', desc: '駐城之軍每千人每季自產 0.35 糧' },
   jungong: { name: '軍功爵制', desc: '練兵加倍、戰力 +10%、歸心每季 −0.5' },
+  // 第 25 版：察舉制（舉孝廉、薦賢才）
+  chaju: { name: '察舉制', desc: '延攬群英只花一半、名士來得更快、歸心每季 +0.5、商稅 −10%' },
 };
 export const POLICY = {
   huairou: { name: '懷柔施恩', desc: '花 25 金 15 糧，歸心 +22、溫飽 +10' }, junguan: { name: '設官軍管', desc: '治安 +25，歸心 +4，此後兩季不會暴動' },

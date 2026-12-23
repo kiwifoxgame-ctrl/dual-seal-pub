@@ -2,7 +2,7 @@
 import { CITY, NATIONS, TAX, BUILD, EDICTS, REFORMS, DISCIPLINE, STRATAGEM, UNITS, TERRAIN, MEMO, ROLE, ADJ } from '../core/data.js';
 import { MapView } from './map.js';
 import { SPOUSE, HOUSE } from '../core/family.js';
-import { HEROES, HIRE, PAY, SLOTS } from '../core/heroes.js';
+import { HEROES, hireCost, PAY, SLOTS } from '../core/heroes.js';
 import { WORKS, COST, NEED, MAX, FUND, TIRE, crewOk } from '../core/works.js';
 import { sfx } from './audio.js';
 import { showRuler } from './rulers.js';
@@ -183,7 +183,7 @@ export class Pane {
   }
   p_heroes(v) {
     const H = v.heroes; if (!H) return '<div class="card"><p class="dim">這一局還沒有群英：舊存檔過了這一季就會有名士來投；連線雙人則要等連線伺服器更新。</p></div>';
-    const me = this.role, ot = me === 'chancellor' ? 'general' : 'chancellor', full = H[me].length >= SLOTS;
+    const me = this.role, ot = me === 'chancellor' ? 'general' : 'chancellor', full = H[me].length >= SLOTS, HIRE = hireCost(v.reform);
     const card = (k, btn) => { const X = HEROES[k]; return `<div class="hero ${X.side}"><img src="${art('h_' + k)}" alt="" loading="lazy" data-ui='${J({ hero: k })}'><div><b>${X.name}</b><em>${X.title}</em><p>${X.desc}</p><p class="dim">「${X.say}」</p>${btn || ''}</div></div>`; };
     const office = r => `<div class="card"><h4>${r === 'chancellor' ? '文臣' : '武將'}<em>${ROLE[r]}${r === me ? '（你）' : ''}・在任 ${H[r].length}/${SLOTS}</em></h4>${H[r].length ? H[r].map(k => card(k, r === me ? B({ type: 'dismiss', v: k }, '辭退') : '')).join('') : '<p class="dim">尚無人在任。</p>'}</div>`;
     const pool = H.pool.map(k => { const mineH = HEROES[k].side === me; return card(k, mineH ? B({ type: 'hire', v: k }, `延攬（${HIRE} 金）`, { cls: 'main', dis: full || v.gold < HIRE || v.phase !== 'govern', tip: full ? '在任已滿，請先辭退一位' : v.gold < HIRE ? '金不足' : '' }) : `<p class="dim">須由${ROLE[ot]}延攬</p>`); }).join('');

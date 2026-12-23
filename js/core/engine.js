@@ -106,7 +106,7 @@ export function cityYield(s, c, se = season(s)) {
   f *= [0.08, 0.2, 0.72, 0][se] * D.DIFFICULTY[s.difficulty].inc;
   const tm = c.exempt > 0 ? 0 : TAX[s.tax].mul * (r === 'juntian' ? 0.9 : 1), of = 0.55 + c.order / 200;
   const guard = armiesAt(s, c.id).length ? 1.15 : 1; // 將軍專屬「護境」：駐軍之城商路收益增加
-  const trade = (5 * c.market + (c.crop === 'silk' ? c.pop * 0.05 : 0)) * of * guard * (c.bandits ? 0.5 : 1) * (has('junshu') ? 1.25 : 1) * (r === 'zhongshang' ? 1.45 : 1) * (c.occupied ? 0.5 : 1);
+  const trade = (5 * c.market + (c.crop === 'silk' ? c.pop * 0.05 : 0)) * of * guard * (c.bandits ? 0.5 : 1) * (has('junshu') ? 1.25 : 1) * (r === 'zhongshang' ? 1.45 : r === 'chaju' ? 0.9 : 1) * (c.occupied ? 0.5 : 1);
   const gm = guardYield(s, c.id), cj = gm * (spouseIs(s, 'chijia') ? 1.08 : 1); f *= gm * (heroIs(s, 'guan') ? 1.1 : 1); // 子嗣監管、伴侶持家、群英
   return { food: f, levy: f * Math.min(0.6, 0.32 * tm), tax: c.pop * 0.055 * tm * of * (c.occupied ? 0.5 : 1) * cj * (workIs(s, 'canal') ? 1.05 : 1), trade: trade * cj * (heroIs(s, 'tao') ? 1.15 : 1) * (workIs(s, 'canal') ? 1.05 : 1), eat };
 }
@@ -646,7 +646,7 @@ function people(s) {
   const avg0 = nationMorale(s), T = TAX, draft = troops(s) / Math.max(1, population(s)), has = e => s.edicts.includes(e);
   for (const c of mine(s)) {
     const g = armiesAt(s, c.id), guard = g.length > 0, n = CITY[c.id].name, ratio = c.grain / Math.max(1, c.pop * 0.1);
-    let w = T[c.exempt > 0 ? 'low' : s.tax].warm + (s.quota >= 20 ? -3 : s.quota >= 15 ? -1.5 : 0) - (draft > 0.14 ? 2 : 0) - (has('jinjiu') ? 1 : 0) + (s.reform === 'juntian' ? 2 : 0), k = s.discipline === 'strict' ? 1 : 0, l = (has('keju') ? 1.5 : 0) + (workIs(s, 'academy') ? 1 : 0) - (s.reform === 'jungong' ? 0.5 : 0);
+    let w = T[c.exempt > 0 ? 'low' : s.tax].warm + (s.quota >= 20 ? -3 : s.quota >= 15 ? -1.5 : 0) - (draft > 0.14 ? 2 : 0) - (has('jinjiu') ? 1 : 0) + (s.reform === 'juntian' ? 2 : 0), k = s.discipline === 'strict' ? 1 : 0, l = (has('keju') ? 1.5 : 0) + (workIs(s, 'academy') ? 1 : 0) - (s.reform === 'jungong' ? 0.5 : 0) + (s.reform === 'chaju' ? 0.5 : 0);
     if (has('changping') && (season(s) === 3 || season(s) === 0)) w += 1.5; // 常平倉：青黃不接時平價出糧
     if (c.grain <= 0) { const big = -c.grain > c.pop * 0.05; c.grain = 0; w -= (big ? 14 : 7) * (has('changping') ? 0.5 : 1); c.pop = Math.round(c.pop * (big ? 0.96 : 0.99)); log(s, `${n}糧倉見底，民有饑色。`, 'chancellor', 'bad'); } else w += ratio > 3 ? 3 : ratio > 1.5 ? 1 : -2;
     c.order = clamp(c.order - 3 + (guard ? 8 : 0) + (guard && has('liwu') ? 3 : 0) + (has('baojia') ? 4 : 0) + (c.warm < 30 ? -6 : c.warm > 60 ? 2 : 0) - (c.bandits ? 4 : 0)); // 護境：駐軍提升治安

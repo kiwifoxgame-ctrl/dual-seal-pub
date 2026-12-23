@@ -157,3 +157,9 @@ export function xmasWall(g, x, py, H, k, gate, top, t) {
   }
   g.restore();
 }
+// 第 25 版：活動期間親征戰場上我軍小兵戴紅風帽（朱紅帽身、白絨邊、帽尖白絨球垂向身後）；只改畫面
+export function xmasHat(g, x, y, s, d) {
+  const tx = x - d * 5.5 * s, ty = y - 4.2 * s;
+  g.fillStyle = '#b8261c'; g.beginPath(); g.moveTo(x - 3.6 * s, y + 0.4 * s); g.quadraticCurveTo(x - d * 0.5 * s, y - 6.5 * s, tx, ty); g.quadraticCurveTo(x + d * 1.5 * s, y - 2.5 * s, x + 3.6 * s, y + 0.4 * s); g.closePath(); g.fill();
+  g.fillStyle = '#f7f3ea'; g.beginPath(); g.ellipse(x, y + 0.6 * s, 3.9 * s, 1.1 * s, 0, 0, 7); g.fill(); g.beginPath(); g.arc(tx, ty + 0.4 * s, 1.3 * s, 0, 7); g.fill();
+}

@@ -3,7 +3,7 @@ import { NATIONS, UNITS } from '../core/data.js';
 import { FW, FH, FORMS, LIMIT } from '../core/tactics.js';
 import { sfx } from './audio.js';
 import { art, sceneKey, SCENE_Y } from './pane.js';
-import { xmasField, xmasWall } from './xmas.js';
+import { XMAS, xmasField, xmasWall, xmasHat } from './xmas.js';
 const KAI = ({ en: '"Palatino Linotype","Book Antiqua",Georgia,', ja: '"Yu Mincho","Hiragino Mincho ProN","MS Mincho",' }[document.documentElement.lang] || '') + '"DFKai-SB","BiauKai","KaiTi","標楷體",serif';
 const GROUND = { plain: ['#b9bd8f', '#8d9a68'], desert: ['#d9bd85', '#c39d5e'], mountain: ['#b3b39c', '#8b8c78'], water: ['#a9bfb4', '#86a39a'] };
 
@@ -82,17 +82,17 @@ export class BattleUI {
     const [x, y, k] = this.pr(o.x, o.y), dir = u.side ? -1 : 1, col = u.side ? NATIONS[this.v.battle.foe].color : '#1e5a41', big = u.k === 'siege' || u.k === 'navy', n = Math.max(1, Math.ceil(u.n / Math.max(0.6, u.max) * (big ? 2 : u.k === 'cav' ? 7 : 12)));
     if (this.sel.has(u.id)) { g.strokeStyle = '#f2c14e'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, 36 * k, 16 * k, 0, 0, 7); g.stroke(); }
     g.globalAlpha = u.rout ? 0.6 : 1; g.fillStyle = 'rgba(30,25,15,.22)'; g.beginPath(); g.ellipse(x, y + 2, 30 * k, 12 * k, 0, 0, 7); g.fill();
-    for (let i = 0; i < n; i++) { const cols = big ? 1 : 4, row = Math.floor(i / cols); this.man(g, u.k, x + ((i % cols) - (cols - 1) / 2) * 13 * k + (row % 2) * 5 * k, y + (row - 1) * 9 * k - (mv ? Math.abs(Math.sin(t / 110 + i * 1.7)) * 3 * k : 0), k, dir, col, mv ? t + i * 90 : 0); }
+    for (let i = 0; i < n; i++) { const cols = big ? 1 : 4, row = Math.floor(i / cols); this.man(g, u.k, x + ((i % cols) - (cols - 1) / 2) * 13 * k + (row % 2) * 5 * k, y + (row - 1) * 9 * k - (mv ? Math.abs(Math.sin(t / 110 + i * 1.7)) * 3 * k : 0), k, dir, col, mv ? t + i * 90 : 0, XMAS && !u.side); }
     const px = x - dir * 12 * k, wv = Math.sin(t / 200 + u.id) * 3; g.strokeStyle = '#2c241a'; g.lineWidth = 2; g.beginPath(); g.moveTo(px, y); g.lineTo(px, y - 56 * k); g.stroke(); g.fillStyle = u.rout ? '#ddd' : col; g.beginPath(); g.moveTo(px, y - 56 * k); g.quadraticCurveTo(x + dir * 2 * k, y - 59 * k + wv, x + dir * 14 * k, y - 55 * k + wv); g.lineTo(x + dir * 14 * k, y - 35 * k + wv); g.quadraticCurveTo(x, y - 39 * k + wv, px, y - 36 * k); g.fill();
     g.fillStyle = u.rout ? '#333' : '#fff'; g.font = `bold ${15 * k}px ${KAI}`; g.textAlign = 'center'; g.fillText(u.rout ? '潰' : u.mil ? '民' : UNITS[u.k].g, x + dir * k, y - 41 * k); g.globalAlpha = 1;
     g.fillStyle = 'rgba(30,25,15,.5)'; g.fillRect(x - 20 * k, y + 15 * k, 40 * k, 7); g.fillStyle = u.side ? '#b3472f' : '#3f8a5c'; g.fillRect(x - 20 * k, y + 15 * k, 40 * k * Math.min(1, u.n / u.max), 4); g.fillStyle = '#e2b23c'; g.fillRect(x - 20 * k, y + 15 * k + 4, 40 * k * Math.max(0, u.m) / 100, 3); if (u.st) { g.fillStyle = '#5b2b73'; g.font = `bold 22px ${KAI}`; g.fillText('疑', x, y - 64 * k); }
   }
-  man(g, k, x, y, s, d, col, t) {
+  man(g, k, x, y, s, d, col, t, hat) {
     g.lineWidth = 1; g.strokeStyle = '#2c241a';
     if (k === 'siege') { g.fillStyle = '#7a5330'; g.fillRect(x - 18 * s, y - 14 * s, 36 * s, 10 * s); g.strokeRect(x - 18 * s, y - 14 * s, 36 * s, 10 * s); g.lineWidth = 3; g.beginPath(); g.moveTo(x, y - 12 * s); g.lineTo(x - d * 20 * s, y - 34 * s); g.stroke(); g.fillStyle = '#3a2a18'; for (const o of [-12, 12]) { g.beginPath(); g.arc(x + o * s, y - 2, 6 * s, 0, 7); g.fill(); } return; }
     if (k === 'navy') { g.fillStyle = '#6b4a2c'; g.beginPath(); g.moveTo(x - 22 * s, y - 10 * s); g.lineTo(x + 22 * s, y - 10 * s); g.lineTo(x + 14 * s, y + 1); g.lineTo(x - 14 * s, y + 1); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#efe4c8'; g.beginPath(); g.moveTo(x, y - 10 * s); g.lineTo(x, y - 34 * s); g.quadraticCurveTo(x + d * 18 * s, y - 24 * s, x + d * 2, y - 12 * s); g.fill(); g.stroke(); return; }
     let h = 0; if (k === 'cav') { h = 9 * s; g.fillStyle = '#5a3d25'; g.beginPath(); g.ellipse(x, y - 7 * s, 9 * s, 4.5 * s, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(x + d * 10 * s, y - 12 * s, 3 * s, 5 * s, d * 0.6, 0, 7); g.fill(); const l = Math.sin(t / 80) * 3 * s; g.strokeStyle = '#3a2716'; g.lineWidth = 1.6 * s; g.beginPath(); g.moveTo(x - 6 * s, y - 4 * s); g.lineTo(x - 6 * s + l, y + 2); g.moveTo(x + 6 * s, y - 4 * s); g.lineTo(x + 6 * s - l, y + 2); g.stroke(); }
-    g.fillStyle = col; g.beginPath(); g.moveTo(x - 4 * s, y - h); g.lineTo(x + 4 * s, y - h); g.lineTo(x + 3 * s, y - 11 * s - h); g.lineTo(x - 3 * s, y - 11 * s - h); g.fill(); g.fillStyle = '#e6c9a0'; g.beginPath(); g.arc(x, y - 13.5 * s - h, 3 * s, 0, 7); g.fill(); g.fillStyle = '#2c241a'; g.beginPath(); g.arc(x, y - 14.5 * s - h, 3.2 * s, Math.PI, 0); g.fill();
+    g.fillStyle = col; g.beginPath(); g.moveTo(x - 4 * s, y - h); g.lineTo(x + 4 * s, y - h); g.lineTo(x + 3 * s, y - 11 * s - h); g.lineTo(x - 3 * s, y - 11 * s - h); g.fill(); g.fillStyle = '#e6c9a0'; g.beginPath(); g.arc(x, y - 13.5 * s - h, 3 * s, 0, 7); g.fill(); g.fillStyle = '#2c241a'; g.beginPath(); g.arc(x, y - 14.5 * s - h, 3.2 * s, Math.PI, 0); g.fill(); if (hat) xmasHat(g, x, y - 14.5 * s - h, s, d);
     g.strokeStyle = '#3a2d1c'; g.lineWidth = 1.2; g.beginPath(); if (k === 'arc') g.arc(x + d * 4 * s, y - 8 * s, 6 * s, d > 0 ? -1.2 : Math.PI - 1.2, d > 0 ? 1.2 : Math.PI + 1.2); else { const p = Math.sin(t / 120) * 2 * s; g.moveTo(x + d * (2 * s + p), y - 5 * s - h); g.lineTo(x + d * (14 * s + p), y - 15 * s - h); } g.stroke();
   }
 }

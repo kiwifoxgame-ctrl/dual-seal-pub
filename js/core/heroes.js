@@ -13,6 +13,8 @@ export const HEROES = {
 export const HIRE = 30, PAY = 3, SLOTS = 2, FIRST = 2, WAIT = 5; // 延攬花費、每季俸祿、每職在任上限、最早來投季、最久幾季必有人來
 export function heroes(s) { return s.heroes ||= { pool: [], chancellor: [], general: [], last: 0 }; }
 const held = s => (s.heroes ? [...s.heroes.chancellor, ...s.heroes.general] : []);
+/** 延攬花費：察舉制（第 25 版）減半 */
+export const hireCost = r => (r === 'chaju' ? HIRE / 2 : HIRE);
 export const heroIs = (s, k) => !!s.heroes && (s.heroes.chancellor.includes(k) || s.heroes.general.includes(k));
 export const heroPay = s => held(s).length * PAY;
 /** 我軍折損係數（祁素問） */
@@ -20,8 +22,8 @@ export const heroLoss = s => (heroIs(s, 'qi') ? 0.85 : 1);
 export const ACTIONS = {
   hire(s, a, role, h) {
     const H = heroes(s), X = typeof a.v === 'string' && Object.hasOwn(HEROES, a.v) ? HEROES[a.v] : null; if (!X || !H.pool.includes(a.v)) return '此人不在都城';
-    if (X.side !== role) return `${X.name}須由${h.role(X.side)}延攬`; if (H[role].length >= SLOTS) return `在任已滿 ${SLOTS} 位，請先辭退一位`; if (s.gold < HIRE) return `金不足（需 ${HIRE}）`;
-    s.gold -= HIRE; H.pool = H.pool.filter(k => k !== a.v); H[role].push(a.v); if (a.v === 'su') s.envoys++;
+    if (X.side !== role) return `${X.name}須由${h.role(X.side)}延攬`; if (H[role].length >= SLOTS) return `在任已滿 ${SLOTS} 位，請先辭退一位`; const cost = hireCost(s.reform); if (s.gold < cost) return `金不足（需 ${cost}）`;
+    s.gold -= cost; H.pool = H.pool.filter(k => k !== a.v); H[role].push(a.v); if (a.v === 'su') s.envoys++;
     h.log(`${h.role(role)}延攬${X.title}${X.name}入朝：「${X.say}」`, 'both', 'good');
   },
   dismiss(s, a, role, h) {
@@ -37,7 +39,7 @@ export function heroSeason(s, h) {
   if (heroIs(s, 'sun')) for (const a of Object.values(s.armies)) if (a.owner === 'jing') { a.train = Math.min(3, a.train + 0.15); a.morale = clamp(a.morale + 1); }
   if (s.scenario === 'tutorial' || s.turn < FIRST) return;
   const out = Object.keys(HEROES).filter(k => !H.pool.includes(k) && !heroIs(s, k)); if (!out.length) return;
-  if (s.turn - H.last < WAIT && h.rnd() > 0.25) return;
+  if (s.turn - H.last < (s.reform === 'chaju' ? 3 : WAIT) && h.rnd() > (s.reform === 'chaju' ? 0.4 : 0.25)) return;
   const k = out[Math.floor(h.rnd() * out.length)], X = HEROES[k]; H.pool.push(k); H.last = s.turn;
   h.log(`${X.title}${X.name}遊歷至都城，${h.role(X.side)}可於「群英」延攬。`, 'both', 'good');
 }
