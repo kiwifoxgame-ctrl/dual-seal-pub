@@ -6,6 +6,7 @@ import { HEROES, hireCost, PAY, SLOTS } from '../core/heroes.js';
 import { WORKS, COST, NEED, MAX, FUND, TIRE, crewOk } from '../core/works.js';
 import { sfx } from './audio.js';
 import { showRuler } from './rulers.js';
+import { showHero } from './herobio.js';
 import { trendHTML } from './trend.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const wan = n => (n / 10).toFixed(1);
@@ -27,13 +28,6 @@ export const evPic = k => (Object.hasOwn(EVPIC, k) ? `<div class="evpic"><img sr
 export const sceneKey = (terrain, winter) => (winter && terrain === 'plain' ? 'snow' : terrain);
 export const SCENE_Y = { plain: 0.8, water: 0.6, mountain: 0.5, snow: 0.45, desert: 0.42 }; // 各場景圖的看點在圖高的幾成處（橫幅與戰場遠景以此取景）
 const scene = (d, v) => { const k = sceneKey(d.terrain, v.turn % 4 === 3); return `<div class="scene" style="background-image:url(${art('sc_' + k)});background-position:center ${SCENE_Y[k] * 100}%"></div>`; };
-/** 群英大圖 */
-function showHero(k) {
-  const X = HEROES[k]; if (!X || document.querySelector('.modal.herobig')) return;
-  const d = document.createElement('div'); d.className = 'modal herobig'; d.style.zIndex = 70;
-  d.innerHTML = `<figure class="${X.side}"><img src="${art('h_' + k)}" alt=""><figcaption><b>${X.name}</b><em>${X.title}</em><p>${X.desc}</p><p class="dim">「${X.say}」</p></figcaption></figure>`;
-  d.addEventListener('click', () => d.remove()); document.body.append(d);
-}
 /** 大工插圖（wk_<鍵>）與取景高度 */
 const WK_Y = { canal: 0.8, wall: 0.55, academy: 0.68, altar: 0.62 }, workPic = k => `background-image:url(${art('wk_' + k)});background-position:center ${WK_Y[k] * 100}%`;
 /** 大工落成：全畫面賀圖，數秒後自動收起 */
@@ -74,7 +68,7 @@ export class Pane {
   }
   doUI(u) {
     if (u.ruler) return showRuler(u.ruler, this.v.nations);
-    if (u.hero) return showHero(u.hero);
+    if (u.hero) { const H = this.v.heroes, ot = this.role === 'chancellor' ? 'general' : 'chancellor'; return showHero(u.hero, H, H ? [...H[this.role], ...H.pool, ...H[ot]] : [u.hero]); }
     if (u.tab) this.tab = u.tab; if (u.city) { this.city = u.city; this.map.focus(u.city); if (u.go) this.tab = u.go; } if (u.army) { this.army = u.army; const a = this.v.armies[u.army]; if (a) { this.city = a.at; this.map.focus(a.at); } }
     if (u.n) this.n = u.n; if (u.z) this.map.zoom(u.z); if (u.fit) this.map.fitted = false; if (u.memo !== undefined) return this.toggleMemo(); if (u.arrow) { this.ui = { arrow: true }; this.toggleMemo(false); } if (u.cancel) this.ui = {};
     if (u.preset) { this.app.send(this.role, { type: 'memo', key: u.preset, city: this.city }); this.toggleMemo(false); } if (u.court) this.app.court(true); this.render();
@@ -187,7 +181,7 @@ export class Pane {
     const card = (k, btn) => { const X = HEROES[k]; return `<div class="hero ${X.side}"><img src="${art('h_' + k)}" alt="" loading="lazy" data-ui='${J({ hero: k })}'><div><b>${X.name}</b><em>${X.title}</em><p>${X.desc}</p><p class="dim">「${X.say}」</p>${btn || ''}</div></div>`; };
     const office = r => `<div class="card"><h4>${r === 'chancellor' ? '文臣' : '武將'}<em>${ROLE[r]}${r === me ? '（你）' : ''}・在任 ${H[r].length}/${SLOTS}</em></h4>${H[r].length ? H[r].map(k => card(k, r === me ? B({ type: 'dismiss', v: k }, '辭退') : '')).join('') : '<p class="dim">尚無人在任。</p>'}</div>`;
     const pool = H.pool.map(k => { const mineH = HEROES[k].side === me; return card(k, mineH ? B({ type: 'hire', v: k }, `延攬（${HIRE} 金）`, { cls: 'main', dis: full || v.gold < HIRE || v.phase !== 'govern', tip: full ? '在任已滿，請先辭退一位' : v.gold < HIRE ? '金不足' : '' }) : `<p class="dim">須由${ROLE[ot]}延攬</p>`); }).join('');
-    return `${office(me)}<div class="card"><h4>客居都城<em>${H.pool.length} 位</em></h4>${pool || '<p class="dim">眼下沒有名士在都城。每隔幾季會有人遊歷而來。</p>'}</div>${office(ot)}<p class="dim">相國延攬文臣、大將軍延攬武將，各至多 ${SLOTS} 位在任；每位每季俸祿 ${PAY} 金。辭退後仍留在都城，可再延攬。點頭像可看大圖。</p>`;
+    return `${office(me)}<div class="card"><h4>客居都城<em>${H.pool.length} 位</em></h4>${pool || '<p class="dim">眼下沒有名士在都城。每隔幾季會有人遊歷而來。</p>'}</div>${office(ot)}<p class="dim">相國延攬文臣、大將軍延攬武將，各至多 ${SLOTS} 位在任；每位每季俸祿 ${PAY} 金。辭退後仍留在都城，可再延攬。點頭像可讀小傳。</p>`;
   }
   p_log(v) { let t = null; return `${trendHTML(v.history)}<div class="chron">${[...v.log].reverse().map(l => { const y = l.t !== t ? `<h5>第 ${Math.floor(l.t / 4) + 1} 年 ${'春夏秋冬'[l.t % 4]}</h5>` : ''; t = l.t; return `${y}<p class="${l.kind}">${esc(l.text)}</p>`; }).join('')}</div>`; }
 }

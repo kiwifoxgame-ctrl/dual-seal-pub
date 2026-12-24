@@ -581,6 +581,7 @@ function beginSiege(s, f) {
 function startFight(s, q) {
   const c = s.cities[q.city], T = CITY[c.id].terrain, atts = q.ids.map(i => s.armies[i]).filter(Boolean); if (!atts.length) return;
   if (c.owner === q.by) { for (const a of atts) { endSiege(s, a); a.at = c.id; } return; }
+  if (q.by !== ME && c.owner !== ME && !s.nations[q.by]?.feud.includes(c.owner)) { for (const a of atts) a.order = null; return; } // 同季被別國先破城：兩國沒有仇怨就收兵，不順手打新城主（反饋 #133）
   const guests = c.owner !== ME && q.by !== ME && friendly(s, c.owner) && s.nations[q.by]?.status === 'war' ? armiesAt(s, q.city, ME) : []; // 我軍駐在盟邦／藩屬之城，交戰國來攻就助守（反饋 #75）
   if (guests.length) log(s, `${N_(q.by)}攻${N_(c.owner)}之${CITY[c.id].name}，${guests.map(a => a.name).join('、')}軍助盟邦守城。`, 'both', 'war');
   const defs = [...armiesAt(s, q.city, c.owner), ...guests], water = !!ADJ[atts[0].at].find(e => e.to === q.city)?.water, ua = sumUnits(atts), ud = sumUnits(defs), names = atts.map(a => a.name).join('、');

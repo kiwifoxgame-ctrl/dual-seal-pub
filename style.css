@@ -255,3 +255,12 @@ ul.seen{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-col
 @media(min-width:821px) and (max-width:1100px){.single #gauge,html.lang-en .single #gauge{padding:5px 80px 5px 8px;gap:4px}html.lang-ja .single #gauge{padding-right:90px}html.lang-en .single #gauge{padding-right:84px}:root:has(#link:not([hidden])) .single #gauge{padding-right:170px}
 .single .gauge,html.lang-en .single .gauge,html.lang-ja .single .gauge{flex:1 1 auto;min-width:min-content;padding:3px 5px;column-gap:3px}.single .gauge span,html.lang-en .single .gauge span{font-size:calc(12.5px*var(--fs))}.single .gauge b,html.lang-en .single .gauge b{font-size:calc(15px*var(--fs))}.single .gauge small{font-size:calc(10px*var(--fs))}
 .single #gauge .date{padding:2px}.single #gauge .date b{font-size:calc(15px*var(--fs))}.single #gauge .date small{font-size:calc(12px*var(--fs))}}
+/* 第 30 版 */
+/* 連點按鈕不反白整頁文字（反饋 #136）；輸入框、邀請資訊仍可選取 */
+body{-webkit-user-select:none;user-select:none}input,textarea,#wait,[data-sel]{-webkit-user-select:text;user-select:text}
+/* 維護公告在最上方時整個畫面往下讓（--nt 由 main.js 量；反饋 #135） */
+#menu,#game,#panes,#battle,#ending,.modal{top:var(--nt,0px)}#corner{top:calc(8px + var(--nt,0px))}
+/* 群英小傳（herobio.js，版面沿用君主小傳 .ruler） */
+.herobio figure.chancellor{--nc:var(--wen)}.herobio figure.general{--nc:var(--wu)}.herobio .rs .st{color:var(--dim)}.herobio .rs .st.ally{color:var(--ok)}.herobio .rs span+span::before{content:'・';margin:0 2px 0 -2px;color:var(--dim)}.herobio .motto{font:calc(14px*var(--fs)) var(--kai);color:var(--dim);text-align:right}.herobio .motto::before{content:'——「'}.herobio .motto::after{content:'」'}.hero img[data-ui]{cursor:pointer}
+/* 小傳（君主、群英）橫向版面：右欄自己捲動，標題與下方按鈕都留在畫面內（原本內容太長時整張被捲走、標題看不到） */
+.ruler figure{grid-template-rows:minmax(0,1fr)}@media(max-width:820px) and (orientation:portrait){.ruler figure{grid-template-rows:auto minmax(0,1fr)}}
