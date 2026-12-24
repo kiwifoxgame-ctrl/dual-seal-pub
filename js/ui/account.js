@@ -41,6 +41,10 @@ export function merge(a, b) {
 }
 function apply(o) { for (const k of SLOTS) { { const p = get(k); if (p?.local && packOk(p) && !(p.local === 2 && (o.slots[k]?.at || 0) >= (p.at || 0))) continue; } if (o.slots[k]) set(k, o.slots[k]); else if (packOk(get(k)) || !get(k)) localStorage.removeItem(k); } set('ds_ends', o.ends); set('ds_deeds', o.deeds); if (o.autoGone) set('ds_auto_gone', o.autoGone); }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// 這台裝置上的存檔／功業錄／結局是哪個帳號同步過的（反饋 #162）：登出後資料留在瀏覽器，換另一個帳號登入時先問要不要併入，不再默默合併
+const OWNER = 'ds_owner', MINE = [...SLOTS, 'ds_ends', 'ds_deeds', 'ds_auto_gone'], low = e => String(e || '').trim().toLowerCase();
+const hasLocal = () => SLOTS.some(k => get(k)) || (get('ds_ends') || []).length > 0 || Object.keys(get('ds_deeds')?.done || {}).length > 0;
+export const maskEmail = e => String(e || '').replace(/^(.)[^@]*(@.*)$/, '$1***$2');
 
 export const cloud = {
   st: get(KEY) || {}, status: '', lastSync: 0, busy: null, again: false, timer: 0, onChange: null,
@@ -49,6 +53,8 @@ export const cloud = {
   /** 試玩白名單帳號（伺服器 TRIAL_FULL）：網頁試玩不受試玩內容上限。登出就清掉 */
   get full() { return this.signedIn && !!this.st.full; },
   keep() { set(KEY, this.st); },
+  /** 裝置上留著別的帳號的資料：問玩家要不要併入（onForeign 回 true＝併入）；不併入就清掉本機這幾項，改用新帳號的雲端資料。回傳有沒有清 */
+  async foreign(email) { const o = get(OWNER); this.dropped = false; if (!o || typeof o !== 'string' || o === low(email) || !hasLocal()) return false; if (await (this.onForeign ? this.onForeign(maskEmail(o)) : true)) return false; for (const k of MINE) localStorage.removeItem(k); return (this.dropped = true); },
   /** 伺服器有沒有開信箱功能 */
   async available() { try { const r = await call('GET', '/acct/ping'); return r.status === 200 && !!r.body?.mail; } catch { return false; } },
   /** 存檔有變：幾秒後備份（合併連續存檔） */
@@ -74,7 +80,7 @@ export const cloud = {
     for (let i = 0; i < 4; i++) {
       const r = await call('GET', '/acct/save', undefined, this.st.token);
       if (r.status === 401) { this.st = {}; this.keep(); throw new Error('signed_out'); }   // 在別處改了密碼：這台登出，存檔留著
-      const srv = ok(r); for (const k of SLOTS) if (unsigned(srv.data?.slots?.[k])) signPack(srv.data.slots[k]); // 第 11 版以前備份的存檔沒有檢查碼
+      const srv = ok(r); if (this.st.email) set(OWNER, low(this.st.email)); for (const k of SLOTS) if (unsigned(srv.data?.slots?.[k])) signPack(srv.data.slots[k]); // 第 11 版以前備份的存檔沒有檢查碼
       const full = !!srv.perks?.full;
       if (!!this.st.full !== full) { this.st.full = full; this.keep(); this.perksChanged = true; }
       const mine = snapshot(), all = merge(mine, srv.data), changed = !same(all, mine);
@@ -95,8 +101,8 @@ export const cloud = {
       return ok(r);
     }
   },
-  async bindConfirm(code) { const b = ok(await call('POST', '/acct/bind/confirm', { code }, this.st.token)); this.st.email = b.email; this.keep(); await this.sync(); return b.email; },
-  async adopt(b) { this.st = { playerId: b.playerId, token: b.token, email: b.email }; this.keep(); await this.sync(); if (this.status !== 'ok') throw new Error(this.lastError || 'offline'); },
+  async bindConfirm(code) { const b = ok(await call('POST', '/acct/bind/confirm', { code }, this.st.token)); await this.foreign(b.email); this.st.email = b.email; this.keep(); await this.sync(); return b.email; },
+  async adopt(b) { await this.foreign(b.email); this.st = { playerId: b.playerId, token: b.token, email: b.email }; this.keep(); await this.sync(); if (this.status !== 'ok') throw new Error(this.lastError || 'offline'); },
   async login(email, password) { await this.adopt(ok(await call('POST', '/acct/login', { email, password }))); },
   async resetRequest(email) { ok(await call('POST', '/acct/reset/request', { email, lang: LANG })); },
   async resetConfirm(email, code, password) { await this.adopt(ok(await call('POST', '/acct/reset/confirm', { email, code, password }))); },

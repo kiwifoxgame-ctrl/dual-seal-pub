@@ -137,7 +137,8 @@ export function outlook(s) {
     if (inCore(s, a) && !a.order) food += Math.max(0, T * 1.2 + eat - a.food);
     else if (a.auto && !sent.has(a.id) && a.food < eat + T * 0.5) food += Math.ceil((eat + T * 0.6 - a.food) * 1.1);
   }
-  return { goldIn: f.goldIn, goldOut: f.goldOut + gold, foodIn: f.foodIn, foodOut: food, train: gold };
+  let over = 0; for (const c of mine(s)) { const y = cityYield(s, c), g = c.grain + y.food - y.levy - y.eat, cap = c.pop * 0.6; if (g > cap) over += (g - cap) * 0.5; } // 城倉裝滿後溢出的一半進國庫（economy 同一條；秋收最明顯，反饋 #159）
+  return { goldIn: f.goldIn, goldOut: f.goldOut + gold, foodIn: f.foodIn + over, foodOut: food, train: gold };
 }
 
 // ───────── 糧道 ─────────
