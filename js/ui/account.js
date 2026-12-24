@@ -4,6 +4,7 @@
 import { packOk, unsigned, signPack, adoptOld } from './savesig.js';
 adoptOld(); // 要在第一次同步之前
 import { mergeDeeds } from './deedstore.js';
+import { LANG } from './i18n.js'; // 驗證信跟介面語言（伺服器認得 zh-CN／en／ja，其餘當繁中；反饋 #76）
 const BASE = (window.DS_API || '').replace(/\/$/, ''), KEY = 'ds_acct', SLOTS = ['ds_save1', 'ds_save2', 'ds_save3', 'ds_auto'];
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const ERR = {
@@ -89,7 +90,7 @@ export const cloud = {
   async bindRequest(email, password) {
     for (let i = 0; ; i++) {
       if (!this.st.token) { const g = ok(await call('POST', '/acct/guest', {})); this.st = { playerId: g.playerId, token: g.token }; this.keep(); }
-      const r = await call('POST', '/acct/bind/request', { email, password, lang: 'zh' }, this.st.token);
+      const r = await call('POST', '/acct/bind/request', { email, password, lang: LANG }, this.st.token);
       if (r.status === 401 && !i) { this.st = {}; this.keep(); continue; }
       return ok(r);
     }
@@ -97,7 +98,7 @@ export const cloud = {
   async bindConfirm(code) { const b = ok(await call('POST', '/acct/bind/confirm', { code }, this.st.token)); this.st.email = b.email; this.keep(); await this.sync(); return b.email; },
   async adopt(b) { this.st = { playerId: b.playerId, token: b.token, email: b.email }; this.keep(); await this.sync(); if (this.status !== 'ok') throw new Error(this.lastError || 'offline'); },
   async login(email, password) { await this.adopt(ok(await call('POST', '/acct/login', { email, password }))); },
-  async resetRequest(email) { ok(await call('POST', '/acct/reset/request', { email, lang: 'zh' })); },
+  async resetRequest(email) { ok(await call('POST', '/acct/reset/request', { email, lang: LANG })); },
   async resetConfirm(email, code, password) { await this.adopt(ok(await call('POST', '/acct/reset/confirm', { email, code, password }))); },
   async changePassword(old, password) { ok(await call('POST', '/acct/password', { old, password }, this.st.token)); },
   /** 登出這台：先備份，存檔留在這個瀏覽器 */
