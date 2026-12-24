@@ -173,7 +173,7 @@ ul.deeds{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--lin
 .deed:not(.on) .dseal{background:#cdbc91;color:#7c6a45;box-shadow:inset 0 0 0 2px #fff6}
 .dbar{display:block;height:6px;margin-top:4px;border-radius:3px;background:#b8a47955;overflow:hidden}.dbar i{display:block;height:100%;background:linear-gradient(#d9a441,#a8741a)}
 .toast.feat{display:flex;align-items:center;gap:12px;border:1px solid #a8741a;border-left-width:5px}.toast.feat b{display:block;font:700 calc(18px*var(--fs)) var(--kai);color:#f0c969}.toast.feat small{display:block}
-.enddeeds{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}.enddeeds small{flex-basis:100%}.enddeeds span{font:700 calc(16px*var(--fs)) var(--kai);padding:2px 10px;border:1px solid currentColor;border-radius:4px}
+.endbtn{justify-content:center;margin-top:14px}.endbtn .slip{min-width:calc(130px*var(--fs))}.enddeeds{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}.enddeeds small{flex-basis:100%}.enddeeds span{font:700 calc(16px*var(--fs)) var(--kai);padding:2px 10px;border:1px solid currentColor;border-radius:4px}
 html.lang-en .dseal,html.lang-ja .dseal{font-family:"DFKai-SB","BiauKai","KaiTi",serif}
 /* 手機橫放：主選單排三欄，按鈕多了也放得進一頁 */
 @media(max-height:480px) and (min-width:640px){.home .list{grid-template-columns:repeat(3,1fr)}.home .list .slip:last-child:nth-child(odd):not(.main){grid-column:auto}.sheet.deeds{width:min(calc(900px*var(--fs)),100%)}ul.deeds{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}.deed{padding:5px 4px}}

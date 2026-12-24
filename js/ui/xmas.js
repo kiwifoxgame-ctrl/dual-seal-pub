@@ -3,17 +3,24 @@
 // 開啟時：html.xmas（選單換雪夜宮城圖 title_xmas、紅金邊框）、全畫面落雪、地圖屋頂積雪＋國都燈籠、主選單活動橫幅、開局帶 xmas（規則 events.js 的「雪夜狐仙送禮」）。
 export function xmasOn(d = new Date()) {
   let f = null; try { f = new URLSearchParams(location.search).get('xmas') ?? localStorage.getItem('ds_xmas'); } catch { }
-  if (f === '1' || f === 'eve') return true; if (f === '0') return false;
+  if (f === '1' || f === 'eve' || f === 'last') return true; if (f === '0') return false;
   return d.getMonth() === 11 && d.getDate() >= 20 && d.getDate() <= 26;
 }
 export const XMAS = typeof document !== 'undefined' && xmasOn();
 // 平安夜／聖誕節（第 20 版）：真實日期 12/24、12/25，橫幅換祝賀語、地圖上玩家國都放煙火；測試用 ?xmas=eve（或 ds_xmas='eve'）
 export function xmasEve(d = new Date()) {
   let f = null; try { f = new URLSearchParams(location.search).get('xmas') ?? localStorage.getItem('ds_xmas'); } catch { }
-  if (f === 'eve') return d.getMonth() === 11 && d.getDate() === 25 ? 25 : 24; if (f === '0' || f === '1') return 0;
+  if (f === 'eve') return d.getMonth() === 11 && d.getDate() === 25 ? 25 : 24; if (f === '0' || f === '1' || f === 'last') return 0;
   return d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25) ? d.getDate() : 0;
 }
 export const EVE = XMAS && xmasEve();
+// 最後一天（第 29 版）：真實日期 12/26，橫幅換成白狐仙辭行；測試用 ?xmas=last（或 ds_xmas='last'）
+export function xmasLast(d = new Date()) {
+  let f = null; try { f = new URLSearchParams(location.search).get('xmas') ?? localStorage.getItem('ds_xmas'); } catch { }
+  if (f === 'last') return true; if (f === '0' || f === '1' || f === 'eve') return false;
+  return d.getMonth() === 11 && d.getDate() === 26;
+}
+export const LAST = XMAS && xmasLast();
 // 開局帶賀禮（反饋 #28）：只看真實日期；?xmas=1 強開只換畫面，賀禮只在本機測試網域 localhost 保留給 e2e
 export function xmasGift(d = new Date()) {
   if (d.getMonth() === 11 && d.getDate() >= 20 && d.getDate() <= 26) return true;
@@ -41,9 +48,9 @@ export const FOX = `<svg class="xfox" viewBox="0 0 120 120" aria-hidden="true"><
 <path d="M90 84 Q84 76 86 82 M90 84 Q96 76 94 82" fill="none" stroke="#a52a20" stroke-width="2"/></svg>`;
 
 // 活動倒數（第 18 版）：真實日期在活動期間才顯示；強開（?xmas=1）的其他日子不顯示
-export function xmasLeft(d = new Date()) { if (d.getMonth() !== 11 || d.getDate() < 20 || d.getDate() > 26) return ''; const n = 27 - d.getDate(); return `<em class="xleft">${n === 1 ? '最後一天' : `剩 ${n} 天`}</em>`; }
+export function xmasLeft(d = new Date()) { if (LAST) return '<em class="xleft">最後一天</em>'; if (d.getMonth() !== 11 || d.getDate() < 20 || d.getDate() > 26) return ''; const n = 27 - d.getDate(); return `<em class="xleft">${n === 1 ? '最後一天' : `剩 ${n} 天`}</em>`; }
 export function xmasBanner() {
-  return XMAS ? `<div class="xbanner">${FOX}<div><b>${EVE === 24 ? '平安夜・白狐仙夜巡' : EVE === 25 ? '聖誕快樂・萬家燈火' : '雪夜賀歲・聖誕限定'}${xmasLeft()}</b><small>12/20–12/26　期間開新局，第二季會有戴紅帽的白狐仙送來賀禮，入冬後還有雪夜燈市</small></div></div>` : '';
+  return XMAS ? `<div class="xbanner">${FOX}<div><b>${LAST ? '雪夜將盡・白狐仙辭行' : EVE === 24 ? '平安夜・白狐仙夜巡' : EVE === 25 ? '聖誕快樂・萬家燈火' : '雪夜賀歲・聖誕限定'}${xmasLeft()}</b><small>${LAST ? '今夜之前開新局，第二季仍有白狐仙的賀禮，入冬後還有雪夜燈市；明年雪夜再會' : '12/20–12/26　期間開新局，第二季會有戴紅帽的白狐仙送來賀禮，入冬後還有雪夜燈市'}</small></div></div>` : '';
 }
 
 // 結局卡（活動期間）：頂端紅綢白狐題簽；勝利結局的背景換成雪夜慶功圖 end_xmas（main.js）

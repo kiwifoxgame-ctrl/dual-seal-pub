@@ -42,6 +42,7 @@ export function nationEconomy(s, h) {
   const foe = DIFFICULTY[s.difficulty].foe, q = s.turn % 4, mineN = citiesOf(s, ME).length;
   for (const n in s.nations) {
     const N = s.nations[n], cs = citiesOf(s, n); if (!cs.length) continue;
+    for (const z of armies(s, n)) if (total(z) < 0.05) { delete s.armies[z.id]; const t = z.siegeOf && s.cities[z.siegeOf]; if (t && !Object.values(s.armies).some(x => x.siegeOf === t.id)) t.siege = null; } // 舊存檔留下的空軍隊（反饋 #128）
     if (N.status === 'truce' && --N.truce <= 0) { N.status = 'peace'; h.log(`與${h.name(n)}的停戰已到期。`, 'both'); }
     if (N.embargo) N.embargo--; if (N.sown) N.sown--;
     for (const c of cs) { c.grain = Math.min(c.pop * 0.5, c.grain + c.pop * 0.08); if (c.wall < CITY[c.id].wall && h.rnd() < 0.25) c.wall = Math.min(CITY[c.id].wall, c.wall + 1); c.revolt = 0; c.harvest = 1; if (c.pop < c.pop0) c.pop += 0.5; for (const k of ['warm', 'calm', 'loyal']) c[k] += (60 - c[k]) * 0.15; }
@@ -49,8 +50,8 @@ export function nationEconomy(s, h) {
     const cap = cs.reduce((t, c) => t + c.pop, 0) * (RECRUIT[n] ?? 0.1) * foe * 1.12 * (1 + Math.min(0.5, s.turn * 0.008)) * (N.fallen ? 0.5 : 1), have = armies(s, n).reduce((t, a) => t + total(a), 0);
     if (have < cap && !N.embargo && N.status !== 'vassal') {
       const add = Math.min(cap - have, Math.max(1, cap * 0.07)), home = cs.filter(c => !c.siege); if (home.length) {
-        const list = armies(s, n).filter(a => !a.siegeOf && !s.cities[a.at].siege), a = list.length && (list.length >= cs.length || h.rnd() < 0.75) ? list[Math.floor(h.rnd() * list.length)] : null, pre = NATIONS[n].prefer, sum = Object.values(pre).reduce((x, y) => x + y, 0);
-        const tgt = a || spawn(s, n, (home.find(c => CITY[c.id].capital && homeOf(s, c.id) === n) || home[0]).id); for (const k in pre) tgt.units[k] = Math.round(((tgt.units[k] || 0) + add * pre[k] / sum) * 10) / 10; for (const k in tgt.units) if (!UNITS[k]) delete tgt.units[k];
+        const list = armies(s, n).filter(a => !a.siegeOf && !s.cities[a.at].siege), a = list.length && (add < 1 || list.length >= cs.length || h.rnd() < 0.75) ? list[Math.floor(h.rnd() * list.length)] : null, pre = NATIONS[n].prefer, sum = Object.values(pre).reduce((x, y) => x + y, 0);
+        const tgt = a || (add < 1 ? armies(s, n)[0] : null) || spawn(s, n, (home.find(c => CITY[c.id].capital && homeOf(s, c.id) === n) || home[0]).id); if (tgt !== a && add < 1 && !total(tgt)) add1(tgt, pre); else for (const k in pre) tgt.units[k] = Math.round(((tgt.units[k] || 0) + add * pre[k] / sum) * 10) / 10; for (const k in tgt.units) if (!UNITS[k]) delete tgt.units[k];
       }
     }
     if (N.status === 'vassal') { if (s.prestige < 12 && h.rnd() < 0.04) { N.status = 'peace'; N.rel = 0; h.log(`${h.name(n)}見靖國威望已衰，不再稱臣。`, 'both', 'bad'); } continue; }
@@ -67,4 +68,6 @@ export function nationEconomy(s, h) {
     for (const o in s.nations) { if (o <= n || s.nations[o].status === 'vassal' || !citiesOf(s, o).length) continue; const f = N.feud.includes(o), touch = cs.some(c => ADJ[c.id].some(e => s.cities[e.to]?.owner === o)); if (!f && touch && h.rnd() < 0.015 * (NATIONS[n].aggro + NATIONS[o].aggro)) { h.feud(n, o, true); h.log(`${h.name(n)}與${h.name(o)}交兵。`, 'both'); } else if (f && h.rnd() < 0.12) { h.feud(n, o, false); h.log(`${h.name(n)}與${h.name(o)}罷兵。`, 'both'); } }
   }
 }
+// 補兵不足一千又無軍可併：湊成一千的偏好兵種，不建空軍隊（反饋 #128）
+function add1(a, pre) { const k = Object.keys(pre).sort((x, y) => pre[y] - pre[x])[0]; a.units[k] = 1; }
 function spawn(s, n, at) { const id = 'a' + s.nextId++; return (s.armies[id] = { id, owner: n, at, units: {}, morale: 65, train: 1, food: 0, skill: 2, name: NATIONS[n].name + '將', order: null, siegeOf: null, stance: 'garrison', personal: false, strat: 'none', auto: true, hungry: 0, away: 0 }); }

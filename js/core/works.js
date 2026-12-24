@@ -27,7 +27,7 @@ export const ACTIONS = {
     const c = s.works?.cur; if (role !== 'general') return `此事歸${h.role('general')}掌管`; if (!c) return '眼下沒有大工'; if (c.p >= NEED) return '工程已足，季末落成'; if (c.labor === s.turn) return '本季已發過軍伕';
     const x = typeof a.army === 'string' && Object.hasOwn(s.armies, a.army) ? s.armies[a.army] : null; if (!x || x.owner !== ME) return '無此軍';
     if (!crewOk(x) || !h.core(x)) return '助役之軍須駐在歸心之城、沒有軍令、兵力 0.5 萬以上、士氣 30 以上';
-    x.morale = clamp(x.morale - TIRE); push(s, c, 'labor', h);
+    x.morale = clamp(x.morale - TIRE); x.labor = s.turn; push(s, c, 'labor', h);
   },
 };
 /** 每季結算：落成、已完成大工的加成 */

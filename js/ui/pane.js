@@ -89,8 +89,8 @@ export class Pane {
     set('nav', Object.entries(TABS[this.role]).map(([k, t]) => `<button class="${this.tab === k ? 'on' : ''}" data-ui='{"tab":"${k}"}'>${t}</button>`).join(''));
     const edit = v.phase === 'govern'; this.root.classList.toggle('locked', !edit || !this.app.can(this.role) || v.ready[this.role]);
     set('.body', this.secret(v) + this["p_" + this.tab](v)); const rd = v.ready[this.role], need = v.phase === 'govern' ? '施政完畢' : v.phase === 'council' ? '退朝施政' : '合印已畢';
-    set('footer', `${B({ memo: 1 }, '奏摺', { ui: 1 })}${B({ court: 1 }, '朝堂', { ui: 1, cls: v.events.length || v.proposals.length ? 'dot' : '' })}<button class="ready ${rd ? 'on' : ''}" data-a="${J({ type: 'ready', v: !rd })}" ${this.app.can(this.role) && v.phase !== 'battle' && !v.over ? '' : 'disabled'}>${rd ? '候對方…' : need}</button>`);
-    set('.hint', this.ui.arrow ? (this.ui.arrowFrom ? '再點箭頭終點' : '點選箭頭起點') : !this.app.can(this.role) ? `${ROLE[this.role]}由對方執掌` : v.phase === 'council' ? '朝議中：可察看情報、送奏摺' : v.phase === 'seal' ? '蓋印中：請至朝堂' : rd ? '已施政完畢，等候對方' : '');
+    set('footer', `${B({ memo: 1 }, '奏摺', { ui: 1 })}${B({ court: 1 }, '朝堂', { ui: 1, cls: v.events.length || v.proposals.length ? 'dot' : '' })}${v.over ? '<button class="ready" data-m="endback">回到結局</button>' : ''}<button class="ready ${rd ? 'on' : ''}" ${v.over ? 'hidden' : ''} data-a="${J({ type: 'ready', v: !rd })}" ${this.app.can(this.role) && v.phase !== 'battle' && !v.over ? '' : 'disabled'}>${rd ? '候對方…' : need}</button>`);
+    set('.hint', v.over ? '大局已定，可察看各地' : this.ui.arrow ? (this.ui.arrowFrom ? '再點箭頭終點' : '點選箭頭起點') : !this.app.can(this.role) ? `${ROLE[this.role]}由對方執掌` : v.phase === 'council' ? '朝議中：可察看情報、送奏摺' : v.phase === 'seal' ? '蓋印中：請至朝堂' : rd ? '已施政完畢，等候對方' : '');
   }
   secret(v) { return v.events.filter(e => e.aud === this.role).map(e => `<div class="card secret ev">${evPic(e.key)}<h4>${esc(e.title)}<em>只有你知道</em></h4><p>${esc(e.text)}</p><div class="col">${[['a', e.a], ['b', e.b]].map(([k, o]) => B({ type: 'vote', id: e.id, v: k }, esc(o.t), { sub: esc(o.d) + (e.poor?.[k] ? '・國庫不足' : ''), dis: !!e.poor?.[k] })).join('')}${e.share ? B({ type: 'vote', id: e.id, v: 'share' }, '告訴對方', { sub: esc(e.share) + (e.poor?.share ? '・國庫不足' : ''), cls: 'good', dis: !!e.poor?.share }) : ''}</div></div>`).join(''); }
 
@@ -116,7 +116,7 @@ export class Pane {
   }
   national(v, pr) {
     const c = v.cities[this.city];
-    return `<div class="card seal"><h4>國策提案<em>需雙璽合印</em></h4><p class="dim">現行：${REFORMS[v.reform].name}${v.reformCd ? `（${v.reformCd} 季內不可再變法）` : ''}</p><div class="grid2">${Object.entries(REFORMS).filter(([k]) => k !== v.reform).map(([k, r]) => pr({ type: 'reform', args: { key: k } }, `變法・${r.name}`, { sub: `60 金・${r.desc}`, dis: v.reformCd || v.gold < 60 })).join('')}${pr({ type: 'mobilize', args: {} }, '全國徵兵令', { sub: '抽丁 3%，上限 +6%，民心大損', dis: v.mobilized })}${c.owner === 'jing' && c.id !== v.capital ? pr({ type: 'capital', args: { city: c.id } }, `遷都${CITY[c.id].name}`, { sub: '80 金', dis: c.occupied || v.gold < 80 }) : ''}</div></div>${this.greatWork(v, pr)}`;
+    return `<div class="card seal"><h4>國策提案<em>需雙璽合印</em></h4><p class="dim">現行：${REFORMS[v.reform].name}${v.reformCd ? `（${v.reformCd} 季內不可再變法）` : ''}</p><div class="grid2">${Object.entries(REFORMS).filter(([k]) => k !== v.reform).map(([k, r]) => pr({ type: 'reform', args: { key: k } }, `變法・${r.name}`, { sub: `60 金・${r.desc}`, dis: v.reformCd || v.gold < 60 })).join('')}${pr({ type: 'mobilize', args: {} }, '全國徵兵令', { sub: '抽丁 3%，上限 +6%，民心大損', dis: v.mobilized })}${c.owner === 'jing' && c.id !== v.capital ? pr({ type: 'capital', args: { city: c.id } }, `遷都${CITY[c.id].name}`, { sub: c.siege ? '城池被圍，不可遷都' : c.revolt ? '城中暴動，不可遷都' : '80 金', dis: c.occupied || c.siege || c.revolt || v.gold < 80 }) : ''}</div></div>${this.greatWork(v, pr)}`;
   }
   // 大工：未開工列出可選的工程，施工中顯示進度與自己能出的力
   greatWork(v, pr) {

@@ -99,6 +99,7 @@ export function lose(s, a, f) { for (const k in a.units) a.units[k] *= 1 - f; re
 
 // ───────── 產出 ─────────
 // 第 26 版：軍令「助耕」——駐在歸心之城的軍隊下田幫農，本城糧產依兵力／人口提高，至多 +15%（新附、被圍之城不算）
+const farming = (s, a) => a.stance === 'farm' && !a.order && season(s) !== 3 && farmHelp(s, s.cities[a.at]) > 0;
 export function farmHelp(s, c) { if (c.occupied || c.siege || c.revolt) return 0; const t = armiesAt(s, c.id).reduce((x, a) => x + (a.stance === 'farm' && !a.order ? total(a) : 0), 0); return Math.min(0.15, 1.5 * t / Math.max(1, c.pop)); }
 export function cityYield(s, c, se = season(s)) {
   const T = D.TERRAIN[CITY[c.id].terrain], r = s.reform, has = e => s.edicts.includes(e), eat = c.pop * 0.1;
@@ -227,6 +228,7 @@ function makeVassal(s, n) {
 // ───────── 國策（雙璽合印）─────────
 const nat = (s, a) => (typeof a.nation === 'string' && Object.hasOwn(s.nations, a.nation) && alive(s, a.nation) ? s.nations[a.nation] : null);
 const cit = (s, a) => (typeof a.city === 'string' && Object.hasOwn(s.cities, a.city) ? s.cities[a.city] : null);
+const LABORED = '此軍本季已發往大工助役，下一季才能調動'; // 反饋 #127
 const CAPT = { recruit: '招降', release: '釋還', execute: '處斬' };
 export const PROPOSALS = {
   war: { name: a => `向${N_(a.nation)}宣戰`, desc: () => '兩國開戰，方可攻其城池', ok: (s, a) => nat(s, a) && nat(s, a).status !== 'war', fx: (s, a) => declareWar(s, a.nation) },
@@ -248,7 +250,7 @@ export const PROPOSALS = {
   union: { name: () => '相府、將府聯姻', desc: () => '兩家子嗣結為連理：猜忌 −20、威望 +3（僅一次）', ok: s => unionReady(s), fx: s => union(s, { log: (t, a, k) => log(s, t, a, k) }) },
   work: { name: a => `興建${WORKS[a.key].name}`, desc: (s, a) => `金 −40；${WORKS[a.key].desc}`, ok: (s, a) => workReady(s, a.key), fx: (s, a) => startWork(s, a.key, { log: (t, x, k) => log(s, t, x, k) }) },
   capital: {
-    name: a => `遷都${CITY[a.city].name}`, desc: () => '金 −80；糧道改由新都起算', ok: (s, a) => { const c = cit(s, a); return c?.owner === ME && !c.occupied && a.city !== s.capital && s.gold >= 80; },
+    name: a => `遷都${CITY[a.city].name}`, desc: () => '金 −80；糧道改由新都起算', ok: (s, a) => { const c = cit(s, a); return c?.owner === ME && !c.occupied && !c.siege && !c.revolt && a.city !== s.capital && s.gold >= 80; }, // 被圍、暴動之城不可為都（反饋 #129）
     fx: (s, a) => { const c = cit(s, a), o = s.cities[s.capital]; s.gold -= 80; o.loyal = clamp(o.loyal - 12); s.capital = a.city; c.wall = Math.max(3, c.wall); c.loyal = clamp(c.loyal + 12); log(s, `遷都${CITY[a.city].name}，百官車駕綿延十里。`); },
   },
   mobilize: {
@@ -343,7 +345,7 @@ const GOVERN = {
       x.units[a.unit] = (x.units[a.unit] || 0) + n; x.train = x.train * t / (t + n); x.food += n * 0.5;
     },
     order(s, a) {
-      const x = myArmy(s, a.army); if (!x || !has(s.cities, a.to)) return '無效目標'; if (a.to === x.at && !x.siegeOf && friendly(s, s.cities[a.to].owner)) return '已在此城'; if (!armyPath(s, x, a.to)) return '無路可達';
+      const x = myArmy(s, a.army); if (!x || !has(s.cities, a.to)) return '無效目標'; if (x.labor === s.turn) return LABORED; if (a.to === x.at && !x.siegeOf && friendly(s, s.cities[a.to].owner)) return '已在此城'; if (!armyPath(s, x, a.to)) return '無路可達';
       const o = s.cities[a.to].owner; if (!friendly(s, o) && s.nations[o].status !== 'war' && !s.proposals.some(q => q.type === 'war' && q.args.nation === o)) return `須先對${N_(o)}宣戰（雙璽合印）`;
       if (x.siegeOf && x.siegeOf !== a.to) endSiege(s, x); x.order = { to: a.to, mode: a.mode === 'siege' ? 'siege' : 'assault' };
     },
@@ -355,15 +357,15 @@ const GOVERN = {
       for (const o of os) {
         const t = total(x), u = total(o); x.train = (x.train * t + o.train * u) / (t + u); x.morale = (x.morale * t + o.morale * u) / (t + u);
         if (o.skill > x.skill) { x.skill = o.skill; x.name = o.name; x.risky = o.risky; } for (const k in o.units) x.units[k] = (x.units[k] || 0) + o.units[k];
-        x.food += o.food; if (o.rest >= s.turn) x.rest = Math.max(x.rest || 0, o.rest); delete s.armies[o.id]; s.convoys = s.convoys.filter(c => c.army !== o.id);
+        x.food += o.food; if (o.rest >= s.turn) x.rest = Math.max(x.rest || 0, o.rest); if (o.labor === s.turn) x.labor = o.labor; delete s.armies[o.id]; s.convoys = s.convoys.filter(c => c.army !== o.id);
       }
     },
     split(s, a) {
       const x = myArmy(s, a.army); if (!x || x.siegeOf) return '無法分兵'; if (total(x) < 4) return '兵力太少'; if (armiesOf(s, ME).length >= 14) return '統軍之將不足';
       const u = {}; for (const k in x.units) { const h = Math.floor(x.units[k] / 2); if (h) u[k] = h; } if (!Object.keys(u).length) return '無法再分';
-      for (const k in u) x.units[k] -= u[k]; const y = makeArmy(s, ME, x.at, u, { train: x.train, morale: x.morale }); y.food = x.food / 2; x.food /= 2; y.skill = Math.min(y.skill, x.skill); if (x.rest >= s.turn) y.rest = x.rest; // 副將不強過主將、休整照舊（反饋 #65 #98）
+      for (const k in u) x.units[k] -= u[k]; const y = makeArmy(s, ME, x.at, u, { train: x.train, morale: x.morale }); y.food = x.food / 2; x.food /= 2; y.skill = Math.min(y.skill, x.skill); if (x.rest >= s.turn) y.rest = x.rest; if (x.labor === s.turn) y.labor = x.labor; // 副將不強過主將、休整照舊（反饋 #65 #98）
     },
-    disband(s, a) { const x = myArmy(s, a.army); if (!x) return '無此軍'; if (!inCore(s, x)) return '須在歸心之城解甲'; const c = s.cities[x.at]; c.pop += Math.round(total(x)); if (!c.disbanded) { c.warm = clamp(c.warm + Math.min(4, Math.floor(total(x) / 2))); c.disbanded = true; } // 溫飽依兵力、每城每季一次（反饋 #59）
+    disband(s, a) { const x = myArmy(s, a.army); if (!x) return '無此軍'; if (x.labor === s.turn) return LABORED; if (!inCore(s, x)) return '須在歸心之城解甲'; const c = s.cities[x.at]; c.pop += Math.round(total(x)); if (!c.disbanded) { c.warm = clamp(c.warm + Math.min(4, Math.floor(total(x) / 2))); c.disbanded = true; } // 溫飽依兵力、每城每季一次（反饋 #59）
     delete s.armies[x.id]; s.convoys = s.convoys.filter(c => c.army !== x.id); },
     fortify(s, a) { const c = own(s, a.city); if (!c) return '無此城'; if (c.wall >= 6) return '城防已極'; if (c.fortified) return '本季已築城'; const k = wallCost(c), e = need(s, k); if (e) return e; s.gold -= k; c.wall = Math.min(6, Math.floor(c.wall) + 1); c.fortified = true; },
     scout(s, a) { if (!has(s.cities, a.city)) return '無此城'; const e = need(s, 5); if (e) return e; s.gold -= 5; s.scouts[a.city] = s.turn + 2; },
@@ -551,7 +553,7 @@ const STEP = {
       if (core) { const want = Math.min(Math.max(0, s.food), Math.max(0, T * 1.2 + eat - a.food)); s.food -= want; a.food += want; }
       else if (a.auto && a.food < eat + T * 0.5) ship(s, a, Math.ceil((eat + T * 0.6 - a.food) * 1.1), s.routes[a.id] || 'safe');
       if (!core && s.discipline === 'plunder') { a.food += T * 0.3; const c = s.cities[a.siegeOf || a.at]; c.warm = clamp(c.warm - 10); c.calm = clamp(c.calm - 10); c.loyal = clamp(c.loyal - 8); }
-      if (a.food >= eat) { a.food -= eat; a.hungry = 0; a.morale = clamp(a.morale + (core ? 4 : a.siegeOf ? -1 : 1) - (s.discipline === 'strict' ? 0.5 : 0)); }
+      if (a.food >= eat) { a.food -= eat; a.hungry = 0; a.morale = clamp(a.morale + (core ? (farming(s, a) ? 0 : 4) : a.siegeOf ? -1 : 1) - (s.discipline === 'strict' ? 0.5 : 0)); } // 助耕之軍下田，不得休養（反饋 #114）
       else {
         a.food = 0; a.hungry++; a.morale = clamp(a.morale - 22); log(s, `${a.name}軍斷糧，士卒逃散！`, 'both', 'bad');
         if (lose(s, a, 0.12) && a.morale < 12 && a.siegeOf) { log(s, `${a.name}軍潰退，圍城作罷。`, 'both', 'bad'); endSiege(s, a); }
@@ -673,7 +675,7 @@ function people(s) {
     if (hunt) { c.order = clamp(c.order + 12); if (c.bandits) { c.bandits = false; c.calm = clamp(c.calm + 10); s.gold += 8; s.prestige = clamp(s.prestige + 1); log(s, `${hunt.name}軍剿平${n}盜匪，繳獲 8 金。`, 'both', 'good'); lose(s, hunt, 0.03); } }
     if (!c.bandits && c.order < 28 && rnd(s) < 0.35) { c.bandits = true; log(s, `${n}盜匪蜂起，商旅斷絕。`, 'chancellor', 'bad'); }
     for (const a of g) if (a.stance === 'train' && s.armies[a.id]) { a.train = Math.min(3, a.train + (s.reform === 'jungong' ? 0.8 : 0.4)); a.morale = clamp(a.morale + 2); s.gold = Math.max(0, s.gold - Math.round(total(a) * 0.2)); }
-    if (season(s) !== 3 && farmHelp(s, c) > 0) for (const a of g) if (a.stance === 'farm' && !a.order && s.armies[a.id]) { a.morale = clamp(a.morale - 2); a.train = Math.max(0, a.train - 0.1); } // 助耕：荒廢操練（冬季無農事，不算）
+    if (season(s) !== 3 && farmHelp(s, c) > 0) for (const a of g) if (a.stance === 'farm' && !a.order && s.armies[a.id]) { a.morale = clamp(a.morale - (a.train > 0 ? 2 : 3)); a.train = Math.max(0, a.train - 0.1); } // 助耕：荒廢操練（冬季無農事，不算）
     const front = ADJ[c.id].some(e => s.nations[s.cities[e.to]?.owner]?.status === 'war');
     k += (guard ? 3 : 0) + (c.order > 65 ? 1.5 : c.order < 30 ? -4 : 0) - (c.bandits ? 4 : 0) - (c.siege ? 8 : 0) - (front ? (guard ? 0.5 : 2) : 0);
     if (c.occupied) { // 相國安撫＋將軍駐守，缺一不可
