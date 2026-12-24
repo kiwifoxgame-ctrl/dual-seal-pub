@@ -6,13 +6,13 @@ const pick = (h, arr) => arr[Math.floor(h.rnd() * arr.length)];
 const name = id => CITY[id].name;
 const all = (h, k, v) => h.mine().forEach(c => h.mor(c, k, v));
 // 選項花費：從說明文字讀「金 −N」「（國庫）糧 −N」，付不起的選項不能選（反饋 #53）
-export const optCost = d => { const g = /(?:^|[；，、])金 −(\d+)/.exec(d || ''), f = /(?:^|[；，、])(?:國庫)?糧 −(\d+)/.exec(d || ''); return { gold: g ? +g[1] : 0, food: f ? +f[1] : 0 }; };
+export const optCost = d => { const g = /(?:^|[；，、（])金 −(\d+)/.exec(d || ''), f = /(?:^|[；，、（])(?:國庫)?糧 −(\d+)/.exec(d || ''); return { gold: g ? +g[1] : 0, food: f ? +f[1] : 0 }; };
 export const canPay = (s, d) => { const c = optCost(d); return s.gold >= c.gold && s.food >= c.food; };
 const anyCity = h => { const l = h.mine(); return l.length ? { city: pick(h, l).id } : null; };
 
 export const EVENTS = {
   // 聖誕活動（w: 0 不進隨機池；開局帶 xmas 時由 startCouncil 第二季送出一次，兩個選項都是賀禮）
-  xmas: { title: '雪夜狐仙送禮', w: 0, ctx: () => ({}), text: () => '大雪封城的夜裡，一隻戴著紅帽的白狐踏雪來到宮門，放下一只繫著金繩的錦盒便消失在燈影裡。盒中金帛糧券俱全，附箋寫著：「瑞雪兆豐年，願二位同心。」',
+  xmas: { title: '雪夜狐仙送禮', w: 0, ctx: () => ({}), text: (c, s) => s && s.turn % 4 !== 3 ? '夜裡，一隻戴著紅帽的白狐不知從哪座雪山趕來，肩上還沾著未化的雪，到宮門前放下一只繫著金繩的錦盒，便消失在燈影裡。盒中金帛糧券俱全，附箋寫著：「遠方正逢雪夜佳節，願二位同心。」' : '大雪封城的夜裡，一隻戴著紅帽的白狐踏雪來到宮門，放下一只繫著金繩的錦盒便消失在燈影裡。盒中金帛糧券俱全，附箋寫著：「瑞雪兆豐年，願二位同心。」',
     a: { t: '分贈百姓，共賀佳節', d: '各城溫飽 +6、歸心 +5', fx: (s, c, h) => { all(h, 'warm', 6); all(h, 'loyal', 5); } },
     b: { t: '收入國庫，以備來年', d: '金 +40，國庫糧 +30', fx: (s, c, h) => { h.gold(40); h.food(30); } } },
   // 聖誕活動第二件（第 16 版）：收過賀禮（s.xmas === 2）後第一個冬季，由 startCouncil 送出；兩個選項都划算
@@ -32,7 +32,7 @@ export const EVENTS = {
     b: { t: '各安其職', d: '今年各城收成 −20%', fx: (s, c, h) => h.mine().forEach(x => x.harvest *= 0.8) } },
   harvest: { title: '五穀豐登', w: 7, cond: s => s.turn % 4 === 2, ctx: () => ({}), text: () => '今秋大熟，倉廩將滿。多出來的糧，是藏於民，還是藏於國？',
     a: { t: '藏富於民', d: '各城溫飽 +8、歸心 +2', fx: (s, c, h) => { all(h, 'warm', 8); all(h, 'loyal', 2); } }, b: { t: '和糴入庫', d: '金 −10，國庫糧 +45', fx: (s, c, h) => { h.gold(-10); h.food(45); } } },
-  refugees: { title: '流民叩關', w: 9, cond: () => true, ctx: (s, h) => anyCity(h), text: c => `戰火之下，數千流民抵達${name(c.city)}城下，扶老攜幼。`,
+  refugees: { title: '流民叩關', w: 9, cond: () => true, ctx: (s, h) => anyCity(h), text: (c, s) => (s && Object.values(s.nations || {}).some(N => N.status === 'war') ? `戰火之下，數千流民抵達${name(c.city)}城下，扶老攜幼。` : `鄰境歲饑，數千流民抵達${name(c.city)}城下，扶老攜幼。`),
     a: { t: '開門收容', d: '糧 −12；該城人口 +10（千），治安 −10，歸心 +6', fx: (s, c, h) => { h.food(-12); const x = s.cities[c.city]; x.pop += 10; x.order = Math.max(0, x.order - 10); h.mor(x, 'loyal', 6); } },
     b: { t: '擇壯丁入伍', d: '最近的軍隊 +4 千步兵；該城歸心 −8', fx: (s, c, h) => { const a = h.nearest(c.city); if (a) a.units.inf = (a.units.inf || 0) + 4; h.mor(s.cities[c.city], 'loyal', -8); } } },
   talent: { title: '名將來投', w: 7, cond: s => s.prestige >= 25, ctx: (s, h) => { const used = new Set([...Object.values(s.armies).map(a => a.name), ...(s.captives || []).map(x => x.who)]), l = GENERALS.filter(g => !used.has(g)); return l.length ? { who: pick(h, l) } : null; }, text: c => `${c.who}單騎來奔，自言曾為敵國上將。朝中有人說，此人目光太亮。`,

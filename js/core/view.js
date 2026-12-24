@@ -1,6 +1,6 @@
 // 資訊不對稱：依職位過濾狀態。伺服器只送過濾後的版本，前端拿不到對方的情報
 import { ADJ, CITY } from './data.js';
-import { forecast, nationMorale, population, troops, quotaMax, supplyRoute, vassalScore, dateText, eraName, capitalsHeld, cityMorale, proposalDesc, inCore, payable, farmHelp } from './engine.js';
+import { outlook, nationMorale, population, troops, quotaMax, supplyRoute, vassalScore, dateText, eraName, capitalsHeld, cityMorale, proposalDesc, inCore, payable, farmHelp } from './engine.js';
 import { total } from './combat.js';
 import { familyView } from './family.js';
 import { heroesView } from './heroes.js';
@@ -15,12 +15,12 @@ export function visibleTo(s) { // 將軍的視野：我城、我軍鄰近一格�
   return v;
 }
 export function viewFor(s, role) {
-  const gen = role === 'general', vis = visibleTo(s), f = forecast(s), caps = capitalsHeld(s);
+  const gen = role === 'general', vis = visibleTo(s), f = outlook(s), caps = capitalsHeld(s);
   const v = {
     v: 1, role, scenario: s.scenario, difficulty: s.difficulty, timed: s.timed, turn: s.turn, date: dateText(s), era: eraName(s), phase: s.phase, gold: Math.round(s.gold), food: Math.round(s.food), prestige: Math.round(s.prestige), suspicion: Math.round(s.suspicion),
     morale: nationMorale(s), pop: Math.round(population(s)), troops: r1(troops(s)), quota: s.quota, quotaMax: quotaMax(s), mobilized: s.mobilized, tax: s.tax, edicts: s.edicts, reform: s.reform, reformCd: s.reformCd, amnestyCd: s.amnestyCd, discipline: s.discipline, capital: s.capital, envoys: s.envoys, dispatched: !!s.dispatched,
-    forecast: { goldIn: Math.round(f.goldIn), goldOut: Math.round(f.goldOut), foodIn: Math.round(f.foodIn), foodOut: Math.round(f.foodOut) }, ready: s.ready, autocracy: s.autocracy, autoCount: s.autoCount, caps, unified: s.unified,
-    proposals: s.proposals.map(p => ({ ...p, desc: proposalDesc(s, p) })), events: s.events.filter(e => e.aud === 'both' || e.aud === role).map(e => ({ ...e, poor: { a: !payable(s, e.key, 'a'), b: !payable(s, e.key, 'b') } })), memos: s.memos, spoils: s.spoils, stats: s.stats, history: s.history, over: s.over, lastSeal: s.lastSeal || null, battleReport: s.battleReport || null,
+    forecast: { goldIn: Math.round(f.goldIn), goldOut: Math.round(f.goldOut), foodIn: Math.round(f.foodIn), foodOut: Math.round(f.foodOut), train: f.train }, ready: s.ready, autocracy: s.autocracy, autoCount: s.autoCount, caps, unified: s.unified,
+    proposals: s.proposals.map(p => ({ ...p, desc: proposalDesc(s, p) })), events: s.events.filter(e => e.aud === 'both' || e.aud === role).map(e => ({ ...e, poor: { a: !payable(s, e.key, 'a'), b: !payable(s, e.key, 'b'), share: !!e.share && !payable(s, e.key, 'share') } })), memos: s.memos, spoils: s.spoils, stats: s.stats, history: s.history, over: s.over, lastSeal: s.lastSeal || null, battleReport: s.battleReport || null,
     log: s.log.filter(l => l.aud === 'both' || l.aud === role).slice(-70), cities: {}, armies: {}, nations: {}, convoys: gen ? [] : s.convoys, warCities: [], family: familyView(s), heroes: heroesView(s), works: worksView(s),
   };
   for (const n in s.nations) { const N = s.nations[n]; v.nations[n] = { id: n, status: N.status, rel: Math.round(N.rel), truce: N.truce, trade: N.trade, embargo: N.embargo, feud: N.feud, fallen: N.fallen, cities: Object.values(s.cities).filter(c => c.owner === n).length, vassal: vassalScore(s, n), str: gen ? troops(s, n) : null }; if (gen && !Object.values(s.cities).some(c => c.owner === n && vis.has(c.id))) v.nations[n].str = null; else if (gen) v.nations[n].str = Math.round(v.nations[n].str / 5) * 5; }

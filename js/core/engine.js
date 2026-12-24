@@ -127,6 +127,17 @@ export function forecast(s) {
   if (s.reform === 'tuntian') foodOut -= armiesOf(s, ME).filter(a => !a.siegeOf).reduce((t, a) => t + total(a) * 0.35, 0);
   return { goldIn, goldOut, foodIn, foodOut };
 }
+// 第 27 版（反饋 #80 #99）：頂端「每季」預估＝國庫實際會增減多少。金另計練兵費；糧改算「國庫要撥給各軍多少」（補滿隨軍糧、已排的運糧），不只是口糧
+export function outlook(s) {
+  const f = forecast(s); let gold = 0, food = s.convoys.reduce((t, c) => t + (s.armies[c.army] ? c.amount : 0), 0); const sent = new Set(s.convoys.map(c => c.army));
+  for (const a of armiesOf(s, ME)) {
+    const T = total(a), c = s.cities[a.at]; let eat = T * 0.5; if (s.reform === 'tuntian' && !a.siegeOf) eat -= T * 0.35;
+    if (a.stance === 'train' && !a.siegeOf && c.owner === ME) gold += Math.round(T * 0.2);
+    if (inCore(s, a) && !a.order) food += Math.max(0, T * 1.2 + eat - a.food);
+    else if (a.auto && !sent.has(a.id) && a.food < eat + T * 0.5) food += Math.ceil((eat + T * 0.6 - a.food) * 1.1);
+  }
+  return { goldIn: f.goldIn, goldOut: f.goldOut + gold, foodIn: f.foodIn, foodOut: food, train: gold };
+}
 
 // ───────── 糧道 ─────────
 export function pathFind(s, from, to, cost) { // Dijkstra；cost = Infinity 表示不可通行
@@ -200,7 +211,7 @@ function endSiege(s, a) {
   if (id && s.cities[id] && !Object.values(s.armies).some(x => x.siegeOf === id)) s.cities[id].siege = null;
 }
 function makePeace(s, n, t) {
-  const N = s.nations[n]; N.status = 'truce'; N.truce = t;
+  const N = s.nations[n]; N.status = 'truce'; N.truce = t; s.events = s.events.filter(e => !(e.key === 'peace' && e.ctx?.nation === n)); // 已停戰／稱臣：還掛著的求和事件作廢（反饋 #82）
   for (const a of Object.values(s.armies)) {
     if (a.siegeOf && ((a.owner === n && s.cities[a.siegeOf].owner === ME) || (a.owner === ME && s.cities[a.siegeOf].owner === n))) endSiege(s, a);
     else if (a.order && s.cities[a.order.to] && ((a.owner === ME && s.cities[a.order.to].owner === n) || (a.owner === n && s.cities[a.order.to].owner === ME))) a.order = null;
@@ -208,7 +219,7 @@ function makePeace(s, n, t) {
   if (t < 90) log(s, `與${N_(n)}停戰 ${t} 季。`, 'both', 'good');
 }
 function makeVassal(s, n) {
-  const N = s.nations[n]; makePeace(s, n, 99); N.status = 'vassal'; N.trade = true;
+  const N = s.nations[n]; makePeace(s, n, 99); N.status = 'vassal'; N.trade = true; N.embargo = 0;
   for (const k of [...N.feud]) feud(s, n, k, false);
   s.stats.vassals++; s.prestige = clamp(s.prestige + 8); log(s, `${N_(n)}奉表稱臣！九州又少一分戰火。`, 'both', 'good');
 }
@@ -243,7 +254,7 @@ export const PROPOSALS = {
   mobilize: {
     name: () => '全國徵兵令（總動員）', desc: () => '各城抽丁 3%，徵兵上限 +6% 四季；溫飽 −8、歸心 −5', ok: s => !s.mobilized,
     fx: s => {
-      s.mobilized = 4; let n = 0;
+      s.mobilized = 5; let n = 0; // 當季季末先扣一季，之後四季施政都有加成（反饋 #105）
       for (const c of mine(s)) { c.warm = clamp(c.warm - 8); c.loyal = clamp(c.loyal - 5); if (!c.occupied) { const k = Math.round(c.pop * 0.03); c.pop -= k; n += k; } }
       if (n) { const a = armiesAt(s, s.capital)[0] || makeArmy(s, ME, s.capital, {}); a.units.inf = (a.units.inf || 0) + n; a.train = Math.max(0, a.train - 0.3); a.food += n; }
       log(s, `總動員！${(n / 10).toFixed(1)} 萬壯丁集於都城，四季內徵兵上限 +6%。`, 'both', 'war');
@@ -269,7 +280,7 @@ export const PROPOSALS = {
     ok: (s, a) => typeof a.key === 'string' && Object.hasOwn(CAPT, a.key) && s.captives.some(c => c.who === a.who),
     fx: (s, a) => {
       const cp = s.captives.find(c => c.who === a.who); s.captives = s.captives.filter(c => c !== cp);
-      if (a.key === 'recruit') { const x = armiesOf(s, ME).sort((p, q) => p.skill - q.skill)[0]; if (x && x.skill < 4) { x.name = a.who; x.skill = 4; } s.prestige = clamp(s.prestige + 2); }
+      if (a.key === 'recruit') { const x = armiesOf(s, ME).sort((p, q) => p.skill - q.skill)[0]; s.prestige = clamp(s.prestige + 2); if (x && x.skill < 4) { x.name = a.who; x.skill = 4; } else { log(s, `降將${a.who}歸順；諸軍皆有良將，暫留朝中聽用。`); return; } } // 反饋 #66
       else if (a.key === 'release') { s.prestige = clamp(s.prestige + 6); if (s.nations[cp.nation]) s.nations[cp.nation].rel = clamp(s.nations[cp.nation].rel + 15, -100, 100); }
       else { for (const x of armiesOf(s, cp.nation)) x.morale = clamp(x.morale - 12, 10); for (const c of mine(s)) c.loyal = clamp(c.loyal - 3); }
       log(s, `降將${a.who}：${CAPT[a.key]}。`);
@@ -299,7 +310,7 @@ const GOVERN = {
       const c = own(s, a.city); if (!c || !has(BUILD, a.what)) return '無法建設'; if (c.built) return '此城本季已有工程'; if (c.revolt) return '城中暴動，無法動工'; if (c[a.what] >= BUILD[a.what].max) return '已達最高等級';
       const cost = buildCost(c, a.what), e = need(s, cost); if (e) return e; s.gold -= cost; c[a.what]++; c.built = 1;
     },
-    crop(s, a) { const c = own(s, a.city); if (!c) return '無此城'; if (season(s) === 1 || season(s) === 2) return '只有冬、春可改種'; c.crop = c.crop === 'grain' ? 'silk' : 'grain'; },
+    crop(s, a) { const c = own(s, a.city); if (!c) return '無此城'; if (season(s) !== 0) return '只有春季可改種'; c.crop = c.crop === 'grain' ? 'silk' : 'grain'; },
     relief(s, a) { const c = own(s, a.city); if (!c) return '無此城'; if (c.relieved) return '本季已賑濟'; const e = need(s, 0, 10); if (e) return e; s.food -= 10; c.grain += 8; c.warm = clamp(c.warm + 14); c.loyal = clamp(c.loyal + 3); c.relieved = true; },
     settle(s, a) { const c = own(s, a.city); if (!c) return '無此城'; if (c.settled) return '本季已安置'; const e = need(s, 12, 6); if (e) return e; s.gold -= 12; s.food -= 6; c.pop += 5; c.warm = clamp(c.warm + 3); c.order = clamp(c.order - 3); c.settled = true; },
     pacify(s, a) { const c = own(s, a.city); if (!c?.occupied) return '僅新附之城需要安撫'; c.pacify = !c.pacify; },
@@ -332,7 +343,7 @@ const GOVERN = {
       x.units[a.unit] = (x.units[a.unit] || 0) + n; x.train = x.train * t / (t + n); x.food += n * 0.5;
     },
     order(s, a) {
-      const x = myArmy(s, a.army); if (!x || !has(s.cities, a.to)) return '無效目標'; if (a.to === x.at && !x.siegeOf) return '已在此城'; if (!armyPath(s, x, a.to)) return '無路可達';
+      const x = myArmy(s, a.army); if (!x || !has(s.cities, a.to)) return '無效目標'; if (a.to === x.at && !x.siegeOf && friendly(s, s.cities[a.to].owner)) return '已在此城'; if (!armyPath(s, x, a.to)) return '無路可達';
       const o = s.cities[a.to].owner; if (!friendly(s, o) && s.nations[o].status !== 'war' && !s.proposals.some(q => q.type === 'war' && q.args.nation === o)) return `須先對${N_(o)}宣戰（雙璽合印）`;
       if (x.siegeOf && x.siegeOf !== a.to) endSiege(s, x); x.order = { to: a.to, mode: a.mode === 'siege' ? 'siege' : 'assault' };
     },
@@ -344,13 +355,13 @@ const GOVERN = {
       for (const o of os) {
         const t = total(x), u = total(o); x.train = (x.train * t + o.train * u) / (t + u); x.morale = (x.morale * t + o.morale * u) / (t + u);
         if (o.skill > x.skill) { x.skill = o.skill; x.name = o.name; x.risky = o.risky; } for (const k in o.units) x.units[k] = (x.units[k] || 0) + o.units[k];
-        x.food += o.food; delete s.armies[o.id]; s.convoys = s.convoys.filter(c => c.army !== o.id);
+        x.food += o.food; if (o.rest >= s.turn) x.rest = Math.max(x.rest || 0, o.rest); delete s.armies[o.id]; s.convoys = s.convoys.filter(c => c.army !== o.id);
       }
     },
     split(s, a) {
       const x = myArmy(s, a.army); if (!x || x.siegeOf) return '無法分兵'; if (total(x) < 4) return '兵力太少'; if (armiesOf(s, ME).length >= 14) return '統軍之將不足';
       const u = {}; for (const k in x.units) { const h = Math.floor(x.units[k] / 2); if (h) u[k] = h; } if (!Object.keys(u).length) return '無法再分';
-      for (const k in u) x.units[k] -= u[k]; const y = makeArmy(s, ME, x.at, u, { train: x.train, morale: x.morale }); y.food = x.food / 2; x.food /= 2;
+      for (const k in u) x.units[k] -= u[k]; const y = makeArmy(s, ME, x.at, u, { train: x.train, morale: x.morale }); y.food = x.food / 2; x.food /= 2; y.skill = Math.min(y.skill, x.skill); if (x.rest >= s.turn) y.rest = x.rest; // 副將不強過主將、休整照舊（反饋 #65 #98）
     },
     disband(s, a) { const x = myArmy(s, a.army); if (!x) return '無此軍'; if (!inCore(s, x)) return '須在歸心之城解甲'; const c = s.cities[x.at]; c.pop += Math.round(total(x)); if (!c.disbanded) { c.warm = clamp(c.warm + Math.min(4, Math.floor(total(x) / 2))); c.disbanded = true; } // 溫飽依兵力、每城每季一次（反饋 #59）
     delete s.armies[x.id]; s.convoys = s.convoys.filter(c => c.army !== x.id); },
@@ -369,7 +380,7 @@ const SHARED = { // 外交由兩人共用，每季兩名使節
   trade(s, a) {
     const N = nat(s, a); if (!N) return '無此國';
     if (N.trade) { if (N.status === 'vassal') return '藩屬互市不可斷'; N.trade = false; if (N.tradeDep >= 4) { N.embargo = Math.min(8, N.tradeDep); log(s, `斷絕與${N_(a.nation)}通商！其國用度驟窘，募兵停滯。`, 'both', 'good'); } N.tradeDep = 0; N.rel = clamp(N.rel - 12, -100, 100); return; }
-    if (N.status === 'war') return '交戰中無法通商'; if (N.rel < 10) return '關係需達 10'; if (!s.envoys) return '本季使節已盡'; s.envoys--; N.trade = true; N.rel = clamp(N.rel + 4, -100, 100); log(s, `與${N_(a.nation)}開關互市。`, 'both', 'good');
+    if (N.status === 'war') return '交戰中無法通商'; if (N.embargo) return `商路斷絕未復，尚需 ${N.embargo} 季`; if (N.rel < 10) return '關係需達 10'; if (!s.envoys) return '本季使節已盡'; s.envoys--; N.trade = true; N.rel = clamp(N.rel + 4, -100, 100); log(s, `與${N_(a.nation)}開關互市。`, 'both', 'good');
   },
   sow(s, a) {
     const N = nat(s, a); if (!N) return '無此國'; if (N.status === 'vassal') return '不可離間藩屬'; if (!s.envoys) return '本季使節已盡'; const e = need(s, 25); if (e) return e;
@@ -391,13 +402,13 @@ const ANYTIME = {
   veto(s, a, r) { const p = s.proposals.find(p => p.id === a.id); if (!p) return '無此案'; p.veto[r] = true; p.stamps[r] = false; if (p.by === r || p.veto[other(r)]) s.proposals = s.proposals.filter(x => x !== p); },
   force(s, a, r) { // 專斷權
     if (s.phase !== 'seal') return '專斷須在蓋印階段'; if (!s.autocracy[r]) return '本年號專斷權已用盡';
-    const p = s.proposals.find(p => p.id === a.id), e = s.events.find(e => e.id === a.id && e.aud === 'both'); if (!p && !e) return '無此案'; if (p && !p.stamps[r]) return '請先蓋上己方之璽'; if (e && !e.votes[r]) return '請先表態'; if (e && !payable(s, e.key, e.votes[r])) return '國庫不足，付不起這個選項';
+    const p = s.proposals.find(p => p.id === a.id), e = s.events.find(e => e.id === a.id && e.aud === 'both'); if (!p && !e) return '無此案'; if (p && !p.stamps[r]) return '請先蓋上己方之璽'; if (p && !PROPOSALS[p.type].ok(s, p.args)) return '條件不足，此策目前無法施行'; if (e && !e.votes[r]) return '請先表態'; if (e && !payable(s, e.key, e.votes[r])) return '國庫不足，付不起這個選項';
     s.autocracy[r]--; s.autoCount[r]++; s.suspicion = clamp(s.suspicion + 15); log(s, `${ROLE[r]}專斷獨行，強行通過「${p ? p.name : e.title}」。猜忌 +15`, 'both', 'bad');
     if (p) enact(s, p, true); else resolveEvent(s, e, e.votes[r]);
   },
   vote(s, a, r) {
     const e = s.events.find(e => e.id === a.id); if (!e || !['a', 'b', 'share'].includes(a.v)) return '無此事';
-    if (e.aud !== 'both') { if (e.aud !== r) return '此事與你無關'; if (!payable(s, e.key, a.v)) return '國庫不足，付不起這個選項'; resolveEvent(s, e, a.v); return; }
+    if (e.aud !== 'both') { if (e.aud !== r) return '此事與你無關'; if (a.v === 'share' && !e.share) return '無此選項'; if (!payable(s, e.key, a.v)) return '國庫不足，付不起這個選項'; resolveEvent(s, e, a.v); return; }
     if (!payable(s, e.key, a.v)) return '國庫不足，付不起這個選項';
     if (a.v === 'share') return '無此選項'; e.votes[r] = a.v; if (e.votes.chancellor && e.votes.chancellor === e.votes.general) { s.suspicion = clamp(s.suspicion - 1); resolveEvent(s, e, a.v); }
   },
@@ -453,7 +464,7 @@ export function addEvent(s, key, ctx) {
   return true;
 }
 // 付不起的選項不能選；兩個都付不起時不擋（反饋 #53）
-export function payable(s, key, v) { const E = EVENTS[key]; if (!E || !E[v]) return true; return canPay(s, E[v].d) || (!canPay(s, E.a.d) && !canPay(s, E.b.d)); }
+export function payable(s, key, v) { const E = EVENTS[key]; if (!E || !E[v]) return true; if (v === 'share') return canPay(s, E.share); return canPay(s, E[v].d) || (!canPay(s, E.a.d) && !canPay(s, E.b.d)); }
 function resolveEvent(s, e, v) {
   s.events = s.events.filter(x => x !== e); const E = EVENTS[e.key], c = e.ctx;
   if ((c.city && s.cities[c.city]?.owner !== ME) || (c.nation && !alive(s, c.nation))) return;
@@ -469,7 +480,7 @@ function nextPhase(s) {
   else if (s.phase === 'seal') startResolve(s);
 }
 function startResolve(s) {
-  for (const e of [...s.events]) { if (e.aud === 'both') { s.suspicion = clamp(s.suspicion + 5); log(s, `「${e.title}」久議不決，貽誤時機。猜忌 +5`, 'both', 'bad'); } resolveEvent(s, e, 'b'); }
+  for (const e of [...s.events]) { if (e.aud === 'both') { s.suspicion = clamp(s.suspicion + 5); log(s, `「${e.title}」久議不決，貽誤時機。猜忌 +5`, 'both', 'bad'); } resolveEvent(s, e, payable(s, e.key, 'b') ? 'b' : 'a'); } // 付不起預設那一案就改採另一案（反饋 #64）
   s.proposals = s.proposals.filter(p => ['policy', 'captive'].includes(p.type) && s.turn - p.t < 4);
   s.captives = s.captives.filter(c => s.proposals.some(p => p.args.who === c.who));
   for (const p of [...s.spoils]) giveSpoils(s, p, 'treasury');
@@ -485,6 +496,7 @@ function march(s, a) { // 行軍；回傳本季要攻打的城（若已抵城下
   const o = a.order; if (!o || !s.cities[o.to]) { a.order = null; return null; }
   if (a.siegeOf) { if (hostile(s, a, s.cities[a.siegeOf].owner)) return a.siegeOf; endSiege(s, a); return null; }
   const pass = id => (a.owner === ME ? friendly(s, s.cities[id].owner) : s.cities[id].owner === a.owner);
+  if (a.at === o.to && !pass(a.at)) { if (a.rest >= s.turn || !hostile(s, a, s.cities[a.at].owner)) { a.order = null; return null; } return a.at; } // 人已在敵城城下（原本駐在盟國城、城被攻下或盟約已解）：就地攻城（反饋 #75）
   const p = pathFind(s, a.at, o.to, id => (id === o.to || pass(id) ? 1 : Infinity)); if (!p || p.length < 2) { a.order = null; return null; }
   let steps = speed(a), hit = null, moved = 0;
   for (let i = 1; i < p.length && steps > 0; i++, steps--) {
@@ -567,7 +579,9 @@ function beginSiege(s, f) {
 function startFight(s, q) {
   const c = s.cities[q.city], T = CITY[c.id].terrain, atts = q.ids.map(i => s.armies[i]).filter(Boolean); if (!atts.length) return;
   if (c.owner === q.by) { for (const a of atts) { endSiege(s, a); a.at = c.id; } return; }
-  const defs = armiesAt(s, q.city, c.owner), water = !!ADJ[atts[0].at].find(e => e.to === q.city)?.water, ua = sumUnits(atts), ud = sumUnits(defs), names = atts.map(a => a.name).join('、');
+  const guests = c.owner !== ME && q.by !== ME && friendly(s, c.owner) && s.nations[q.by]?.status === 'war' ? armiesAt(s, q.city, ME) : []; // 我軍駐在盟邦／藩屬之城，交戰國來攻就助守（反饋 #75）
+  if (guests.length) log(s, `${N_(q.by)}攻${N_(c.owner)}之${CITY[c.id].name}，${guests.map(a => a.name).join('、')}軍助盟邦守城。`, 'both', 'war');
+  const defs = [...armiesAt(s, q.city, c.owner), ...guests], water = !!ADJ[atts[0].at].find(e => e.to === q.city)?.water, ua = sumUnits(atts), ud = sumUnits(defs), names = atts.map(a => a.name).join('、');
   const f = { city: q.city, by: q.by, vs: c.owner, ids: atts.map(a => a.id), defs: defs.map(a => a.id), mode: q.mode, raid: !!q.raid, water, comfort: false };
   const pm = q.by === ME ? atts : c.owner === ME ? defs : null;
   if (q.by === ME && q.mode === 'siege') { // 圍城斷糧：守軍夠強才會出城野戰
@@ -585,7 +599,7 @@ function startFight(s, q) {
     if (mA && pay('fire', 18, 8, 0)) { foeMul(0.8); f.fire = true; }
     if (pay('letter', 0, 0, 8)) {
       const foes = mA ? defs : atts, m = foes.length ? foes.reduce((t, a) => t + a.morale, 0) / foes.length : 40;
-      if (rnd(s) < (70 - m) / 60 && (!mA || A > B * 0.7)) { log(s, `相國一紙勸降書，${NATIONS[mA ? c.owner : q.by].name}軍倒戈卸甲！`, 'both', 'good'); for (const x of foes) lose(s, x, 0.7); applyFight(s, f, { attLoss: 0, defLoss: 0, result: mA ? 'win' : 'repelled' }); return; }
+      if (rnd(s) < (70 - m) / 60 && (!mA || A > B * 0.7)) { log(s, `相國一紙勸降書，${NATIONS[mA ? c.owner : q.by].name}軍倒戈卸甲！`, 'both', 'good'); for (const x of foes) lose(s, x, 0.7); if (f.fire) { f.fire = false; s.gold += 18; s.food += 8; } /* 敵已歸降，不必放火（反饋 #97） */ applyFight(s, f, { attLoss: 0, defLoss: 0, result: mA ? 'win' : 'repelled' }); return; }
     }
     if (used.length) log(s, `相國於後方施以${used.join('、')}。`);
   }
@@ -621,6 +635,7 @@ function capture(s, id, armies, comfort) {
   c.owner = by; c.siege = null;
   for (const x of Object.values(s.armies)) { if (x.at === id && x.owner === old) { if (x.siegeOf) endSiege(s, x); flee(x); } else if (x.siegeOf === id) { x.siegeOf = null; x.order = null; x.away = 0; } }
   for (const a of armies) { a.at = id; a.order = null; a.siegeOf = null; a.away = 0; a.rest = s.turn + 1; } // 攻城後須休整一季
+  for (const x of Object.values(s.armies)) if (x.at === id && !x.siegeOf && x.owner !== by && x.owner === ME) { const r = ADJ[id].find(e => s.cities[e.to] && friendly(s, s.cities[e.to].owner) && !s.cities[e.to].siege); x.order = null; if (r) { x.at = r.to; log(s, `${K.name}易主，${x.name}軍退往${CITY[r.to].name}。`, 'both', 'bad'); } else log(s, `${K.name}易主，${x.name}軍困於城外，可就地攻城。`, 'both', 'bad'); } // 客軍不留在別國城內（反饋 #75）
   c.wall = Math.max(0, Math.floor(c.wall - 1)); c.revolt = 0; c.bandits = false; c.pacify = false; c.policy = null; c.grain = Math.max(0, c.grain * 0.5); c.crop = 'grain'; c.harvest = Math.min(c.harvest, 0.8);
   s.proposals = s.proposals.filter(p => p.args.city !== id);
   if (by === ME) {
@@ -668,7 +683,7 @@ function people(s) {
     const drift = v => (60 - v) * 0.05;
     c.warm = clamp(c.warm + w + drift(c.warm)); c.calm = clamp(c.calm + k + drift(c.calm)); c.loyal = clamp(c.loyal + l + (c.occupied ? 0 : drift(c.loyal)));
     if (avg0 < 22) { c.warm = clamp(c.warm - 6); c.calm = clamp(c.calm - 6); c.loyal = clamp(c.loyal - 6); } // 民變蔓延
-    const m = cityMorale(c); if (c.calmLock > 0) c.calmLock--;
+    const m = cityMorale(c), lock = c.calmLock > 0; if (lock) c.calmLock--; // 軍管／鎮壓的保護算足兩季（反饋 #106）
     if (c.revolt) {
       if (m >= 38) { c.revolt = 0; log(s, `${n}民怨漸平，暴動自散。`, 'both', 'good'); }
       else {
@@ -678,7 +693,7 @@ function people(s) {
           if (to) { c.owner = to; c.revolt = 0; c.occupied = false; c.siege = null; s.stats.lost++; s.proposals = s.proposals.filter(p => p.args.city !== c.id); log(s, `${n}亂民開城，投奔${N_(to)}！`, 'both', 'bad'); continue; }
         }
       }
-    } else if (m < 30 && !c.calmLock && rnd(s) < (30 - m) / 30 + (guard ? 0 : 0.15)) { c.revolt = 1; log(s, `${n}暴動！產出停止，急需派兵鎮壓或開倉賑濟。`, 'both', 'bad'); }
+    } else if (m < 30 && !lock && rnd(s) < (30 - m) / 30 + (guard ? 0 : 0.15)) { c.revolt = 1; log(s, `${n}暴動！產出停止，急需派兵鎮壓或開倉賑濟。`, 'both', 'bad'); }
     if (c.warm > 45 && c.pop < c.pop0 * 1.25 * (1 + 0.2 * c.town)) c.pop = Math.round(c.pop * (1.008 + 0.004 * c.town) * 10) / 10;
     if (c.exempt > 0) c.exempt--; c.built = 0; c.relieved = c.settled = c.fortified = c.disbanded = false; if (season(s) === 2) c.harvest = 1;
   }
@@ -687,7 +702,7 @@ function people(s) {
 // ───────── 季末與勝負 ─────────
 function endSeason(s) {
   for (const a of armiesOf(s, ME)) if (a.risky && a.at !== s.capital && rnd(s) < 0.03) { const n = atWar(s)[0]; if (n) { log(s, `${a.name}率部叛逃${N_(n)}！`, 'both', 'bad'); if (a.siegeOf) endSiege(s, a); delete s.armies[a.id]; s.suspicion = clamp(s.suspicion + 6); } }
-  s.mobilized = Math.max(0, s.mobilized - 1); s.reformCd = Math.max(0, s.reformCd - 1); s.amnestyCd = Math.max(0, s.amnestyCd - 1); s.dispatched = false; s.envoys = heroIs(s, 'su') ? 3 : 2; s.suspicion = clamp(s.suspicion - 0.5);
+  s.mobilized = Math.max(0, s.mobilized - 1); s.reformCd = Math.max(0, s.reformCd - 1); s.amnestyCd = Math.max(0, s.amnestyCd - 1); s.dispatched = false; s.suEnvoy = false; s.envoys = heroIs(s, 'su') ? 3 : 2; s.suspicion = clamp(s.suspicion - 0.5);
   nationEconomy(s, { rnd: () => rnd(s), log: (t, a, k) => log(s, t, a, k), feud: (a, b, on) => feud(s, a, b, on), declare: n => declareWar(s, n, false), name: N_ });
   familySeason(s, { rnd: () => rnd(s), log: (t, a, k) => log(s, t, a, k) });
   heroSeason(s, { rnd: () => rnd(s), log: (t, a, k) => log(s, t, a, k), role: r => ROLE[r] });

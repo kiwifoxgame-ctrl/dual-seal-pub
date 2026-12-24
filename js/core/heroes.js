@@ -23,7 +23,7 @@ export const ACTIONS = {
   hire(s, a, role, h) {
     const H = heroes(s), X = typeof a.v === 'string' && Object.hasOwn(HEROES, a.v) ? HEROES[a.v] : null; if (!X || !H.pool.includes(a.v)) return '此人不在都城';
     if (X.side !== role) return `${X.name}須由${h.role(X.side)}延攬`; if (H[role].length >= SLOTS) return `在任已滿 ${SLOTS} 位，請先辭退一位`; const cost = hireCost(s.reform); if (s.gold < cost) return `金不足（需 ${cost}）`;
-    s.gold -= cost; H.pool = H.pool.filter(k => k !== a.v); H[role].push(a.v); if (a.v === 'su') s.envoys++;
+    s.gold -= cost; H.pool = H.pool.filter(k => k !== a.v); H[role].push(a.v); if (a.v === 'su' && !s.suEnvoy) { s.envoys++; s.suEnvoy = true; } // 當季只加一次：辭退再延攬不能重複拿使節（反饋 #81）
     h.log(`${h.role(role)}延攬${X.title}${X.name}入朝：「${X.say}」`, 'both', 'good');
   },
   dismiss(s, a, role, h) {

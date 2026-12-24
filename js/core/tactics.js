@@ -52,7 +52,7 @@ export function battleAct(s, role, a) {
   const mates = b.units.filter(u => u.side === 0 && live(u)), foes = b.units.filter(u => u.side === 1 && live(u)), avg = l => l.reduce((t, u) => t + u.m, 0) / Math.max(1, l.length);
   if (a.op === 'grain') { if ((b.cd.grain || 0) > 0) return '糧車未返'; if (s.food < 12) return '國庫糧草不足（需 12）'; s.food -= 12; b.cd.grain = 25; for (const u of mates) { u.m = clamp(u.m + 22, 0, 100); if (u.rout && u.m > 35) u.rout = false; } fx(b, 'text', 200, 110, '糧草已至，軍心大振！'); return; }
   if (a.op === 'sow') { if ((b.cd.sow || 0) > 0) return '細作未歸'; if (s.gold < 25) return '國庫金錢不足（需 25）'; s.gold -= 25; b.cd.sow = 40; const t = foes.sort((x, y) => y.n - x.n)[0]; if (t) { t.st = 10; t.m -= 18; fx(b, 'text', t.x, t.y - 40, '離間！按兵不動'); } for (const u of foes) u.m -= 6; return; }
-  if (a.op === 'letter') { if ((b.cd.letter || 0) > 0) return '使者未歸'; if (s.prestige < 8) return '威望不足（需 8）'; s.prestige -= 8; b.cd.letter = 45; let k = 0; for (const u of foes) if (u.m < 45) { u.gone = true; k++; fx(b, 'text', u.x, u.y - 40, '棄械歸降'); } if (!k) { fx(b, 'text', 800, 90, `敵軍士氣 ${Math.round(avg(foes))}，不為所動`); for (const u of foes) u.m -= 4; } return; }
+  if (a.op === 'letter') { if ((b.cd.letter || 0) > 0) return '使者未歸'; if (s.prestige < 8) return '威望不足（需 8）'; s.prestige -= 8; b.cd.letter = 45; let k = 0; for (const u of foes) if (u.m < 45) { u.gone = true; u.surr = true; k++; fx(b, 'text', u.x, u.y - 40, '棄械歸降'); } if (!k) { fx(b, 'text', 800, 90, `敵軍士氣 ${Math.round(avg(foes))}，不為所動`); for (const u of foes) u.m -= 4; } return; }
   if (a.op === 'comfort') { if (b.fight.comfort) return '已在安撫'; if (s.gold < 15) return '國庫金錢不足（需 15）'; s.gold -= 15; b.fight.comfort = true; fx(b, 'text', 500, 80, '開倉撫民，戰後民心損失減半'); return; }
   return '戰場指揮歸大將軍';
 }
@@ -104,7 +104,7 @@ function walk(b, u, x, y, step, W) { // 城牆未破不可穿越；已破須走�
   const d = Math.hypot(x - u.x, y - u.y); if (d < 1) return; const k = Math.min(1, step / d); u.x += (x - u.x) * k; u.y += (y - u.y) * k;
 }
 function finish(b, r, retreat) {
-  b.done = true; b.result = r; const keep = side => { const o = {}; for (const k in b.start[side]) { let n = 0; for (const u of b.units) if (u.side === side && u.k === k && !u.mil) n += u.n * (u.gone || u.rout ? (r === 'win') === (side === 0) ? 0.95 : 0.6 : 1); o[k] = clamp(n / Math.max(0.1, b.start[side][k]) * (retreat && side === 0 ? 0.85 : 1), 0, 1); } return o; };
+  b.done = true; b.result = r; const keep = side => { const o = {}; for (const k in b.start[side]) { let n = 0; for (const u of b.units) if (u.side === side && u.k === k && !u.mil) n += u.n * (u.surr ? 0.3 : u.gone || u.rout ? (r === 'win') === (side === 0) ? 0.95 : 0.6 : 1); /* 歸降的部隊只餘三成，同戰略層勸降書（反饋 #88） */ o[k] = clamp(n / Math.max(0.1, b.start[side][k]) * (retreat && side === 0 ? 0.85 : 1), 0, 1); } return o; };
   const me = keep(0), foe = keep(1), result = b.meAtt ? (r === 'win' ? 'win' : r === 'time' ? 'hold' : 'repelled') : r === 'lose' ? 'win' : r === 'time' ? 'hold' : 'repelled';
   b.outcome = { result, byUnit: b.meAtt ? { att: me, def: foe } : { att: foe, def: me } }; fx(b, 'text', 500, 280, r === 'win' ? '大捷！' : r === 'time' ? '日暮收兵' : retreat ? '鳴金收兵' : '敗退');
 }
