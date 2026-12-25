@@ -54,6 +54,10 @@ export function battleAct(s, role, a) {
   if (a.op === 'sow') { if ((b.cd.sow || 0) > 0) return '細作未歸'; if (s.gold < 25) return '國庫金錢不足（需 25）'; s.gold -= 25; b.cd.sow = 40; const t = foes.sort((x, y) => y.n - x.n)[0]; if (t) { t.st = 10; t.m -= 18; fx(b, 'text', t.x, t.y - 40, '離間！按兵不動'); } for (const u of foes) u.m -= 6; return; }
   if (a.op === 'letter') { if ((b.cd.letter || 0) > 0) return '使者未歸'; if (s.prestige < 8) return '威望不足（需 8）'; s.prestige -= 8; b.cd.letter = 45; let k = 0; for (const u of foes) if (u.m < 45) { u.gone = true; u.surr = true; k++; fx(b, 'text', u.x, u.y - 40, '棄械歸降'); } if (!k) { fx(b, 'text', 800, 90, `敵軍士氣 ${Math.round(avg(foes))}，不為所動`); for (const u of foes) u.m -= 4; } return; }
   if (a.op === 'comfort') { if (b.fight.comfort) return '已在安撫'; if (s.gold < 15) return '國庫金錢不足（需 15）'; s.gold -= 15; b.fight.comfort = true; fx(b, 'text', 500, 80, '開倉撫民，戰後民心損失減半'); return; }
+  if (a.op === 'fire') { // 親征時的火攻（反饋 #190）：同戰略層——18 金 8 糧、守軍戰力 −20%，城破後人口與存糧受損（applyFight 看 fight.fire）
+    if (!b.meAtt) return '火攻只用於我軍攻城'; if (b.fight.fire) return '城中已經起火'; if (s.gold < 18 || s.food < 8) return '國庫不足（火攻需 18 金 8 糧）';
+    s.gold -= 18; s.food -= 8; b.fight.fire = true; for (const u of foes) { u.q *= 0.8; u.m -= 6; } fx(b, 'text', 500, 120, '城中火起！'); return;
+  }
   return '戰場指揮歸大將軍';
 }
 function fx(b, t, x, y, v, x2, y2) { b.fx.push({ id: b.nid++, t, x: Math.round(x), y: Math.round(y), v, x2: x2 && Math.round(x2), y2: y2 && Math.round(y2), at: b.t }); if (b.fx.length > 60) b.fx.shift(); }

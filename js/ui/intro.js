@@ -1,5 +1,5 @@
 // 開場動畫（前情提要）：第一次來的玩家按下教學／單人／同屏／連線時，全螢幕播一次。影片在 public/intro/，
-// 製作工具在 C:\ClaudeWorkSpace\StoryVideo。可以跳過；載不到、播不了、12 秒內沒開始就直接繼續，不會卡住。
+// 可以跳過；載不到、播不了、12 秒內沒開始就直接繼續，不會卡住。
 // 看過記在 localStorage ds_intro。自動化測試（navigator.webdriver）預設不播，要測時設 localStorage ds_pop = '1'。
 import { hush } from './audio.js';
 import { LANG } from './i18n.js';

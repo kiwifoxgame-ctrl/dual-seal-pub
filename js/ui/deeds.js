@@ -29,8 +29,8 @@ export const DEEDS = {
   ends: { g: 'realm', m: 1, name: '青史四卷', desc: '看過四種一統結局', goal: 4, val: (v, x) => new Set([...x.ends, ...(won(v) ? [v.over.ending] : [])]).size },
   // 第五卷「經世」（第 35 版）：變法、政令、助耕、火攻、盟約——後來幾版加的系統各一件
   reform: { g: 'craft', m: 0, name: '變法圖強', desc: '廢承天舊法，推行一項變法', val: v => bit(v.reform && v.reform !== 'jiufa') },
-  edicts: { g: 'craft', m: 0, name: '令出必行', desc: '同時施行兩道政令', goal: 2, val: v => v.edicts?.length || 0 },
-  farm: { g: 'craft', m: 1, name: '兵農合一', desc: '派軍隊助耕，使駐地糧產增加', val: v => bit(Object.values(v.armies || {}).some(a => a.owner === 'jing' && a.farm > 0)) },
+  edicts: { g: 'craft', m: 0, name: '令出必行', desc: '兩道政令同時施行滿一季', goal: 2, val: (v, x) => x.was.edicts || 0 },
+  farm: { g: 'craft', m: 1, name: '兵農合一', desc: '派軍隊助耕，使駐地糧產增加', val: (v, x) => x.was.farm || 0 },
   fire: { g: 'craft', m: 0, name: '火燒堅城', desc: '以「火攻」之計攻破一座城', val: v => bit(v.log.some(l => l.text.includes('城中火起'))) },
   allies: { g: 'craft', m: 1, name: '合縱連橫', desc: '同時與兩國締結盟約', goal: 2, val: v => Object.values(v.nations || {}).filter(n => n.status === 'ally').length },
   // 時令限定：不計入名銜的件數
@@ -46,13 +46,20 @@ const RANKS = [[0, '初入朝堂'], [3, '名聞朝野'], [7, '社稷之臣'], [1
 const KEY = 'ds_deeds', read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const load = () => mergeDeeds(read(KEY), null), ends = () => { const e = read('ds_ends'); return Array.isArray(e) ? e.filter(k => ENDINGS[k] && !ENDINGS[k].fail) : []; };
 const goal = d => d.goal || 1;
+// 「令出必行」「兵農合一」要真的施行過一季才算（反饋 #189：下令後馬上取消也達成）：記住每一季最後看到的樣子，換季後才拿上一季的來判定
+let hold = null;
+function held(v) {
+  const cur = { edicts: v.edicts?.length || 0, farm: bit(v.turn % 4 !== 3 && Object.values(v.armies || {}).some(a => a.owner === 'jing' && a.farm > 0)) }, id = v.scenario + v.difficulty;
+  if (!hold || hold.id !== id || v.turn < hold.turn || v.turn > hold.turn + 1) hold = { id, turn: v.turn, cur, was: {} }; else if (v.turn > hold.turn) hold = { id, turn: v.turn, cur, was: hold.cur }; else hold.cur = cur;
+  return hold.was;
+}
 export const deedCount = (o = load()) => MAIN.filter(k => o.done[k]).length;
 export const rankName = n => RANKS.filter(r => n >= r[0]).at(-1)[1];
 
 /** 對照目前畫面資料，記下進度與新達成的功業；回傳新達成的 id。touch：有變動時通知雲端備份 */
 export function checkDeeds(v, touch, only) {
   if (!v || v.scenario === 'tutorial') return [];
-  const o = load(), x = { ends: ends() }, fresh = []; let dirty = false;
+  const o = load(), x = { ends: ends(), was: held(v) }, fresh = []; let dirty = false;
   for (const k of only || Object.keys(DEEDS)) {
     if (o.done[k]) continue; const d = DEEDS[k], n = Math.min(goal(d), d.val(v, x) || 0);
     if (n > (o.best[k] || 0)) { o.best[k] = n; dirty = true; }
