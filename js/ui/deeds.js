@@ -3,7 +3,7 @@
 import { ENDINGS } from '../core/data.js';
 import { mergeDeeds } from './deedstore.js';
 import { xmasGift } from './xmas.js';
-export const GROUPS = { rule: '共治', civil: '內政', war: '征伐', realm: '天下' };
+export const GROUPS = { rule: '共治', civil: '內政', war: '征伐', realm: '天下', craft: '經世' };
 const won = v => !!v.over && !ENDINGS[v.over.ending]?.fail, bit = c => (c ? 1 : 0);
 // m：印章用名稱的第幾個字；val(v, x)：目前的進度；goal：達成門檻（省略＝1）。u：進度的單位換算（顯示時除以 u）
 export const DEEDS = {
@@ -27,6 +27,12 @@ export const DEEDS = {
   hard: { g: 'realm', m: 0, name: '逆天改命', desc: '在困難難度一統天下', val: v => bit(won(v) && v.difficulty === 'hard') },
   grand: { g: 'realm', m: 2, name: '萬里山河', desc: '在「大局」劇本一統天下', val: v => bit(won(v) && v.scenario === 'grand') },
   ends: { g: 'realm', m: 1, name: '青史四卷', desc: '看過四種一統結局', goal: 4, val: (v, x) => new Set([...x.ends, ...(won(v) ? [v.over.ending] : [])]).size },
+  // 第五卷「經世」（第 35 版）：變法、政令、助耕、火攻、盟約——後來幾版加的系統各一件
+  reform: { g: 'craft', m: 0, name: '變法圖強', desc: '廢承天舊法，推行一項變法', val: v => bit(v.reform && v.reform !== 'jiufa') },
+  edicts: { g: 'craft', m: 0, name: '令出必行', desc: '同時施行兩道政令', goal: 2, val: v => v.edicts?.length || 0 },
+  farm: { g: 'craft', m: 1, name: '兵農合一', desc: '派軍隊助耕，使駐地糧產增加', val: v => bit(Object.values(v.armies || {}).some(a => a.owner === 'jing' && a.farm > 0)) },
+  fire: { g: 'craft', m: 0, name: '火燒堅城', desc: '以「火攻」之計攻破一座城', val: v => bit(v.log.some(l => l.text.includes('城中火起'))) },
+  allies: { g: 'craft', m: 1, name: '合縱連橫', desc: '同時與兩國締結盟約', goal: 2, val: v => Object.values(v.nations || {}).filter(n => n.status === 'ally').length },
   // 時令限定：不計入名銜的件數
   xmas: { g: 'fest', m: 0, name: '雪夜同慶', desc: '聖誕活動期間，收下雪夜狐仙的賀禮', val: v => bit(v.log.some(l => l.text.startsWith('雪夜狐仙送禮'))) },
   xlantern: { g: 'fest', m: 2, name: '燈市同遊', desc: '聖誕活動期間，在雪夜燈市與民同樂或燈下犒軍', val: v => bit(v.log.some(l => l.text.startsWith('雪夜燈市'))) },
@@ -36,7 +42,7 @@ const seal = d => `<i class="dseal ${d.g}" translate="no" aria-hidden="true">${d
 const MAIN = Object.keys(DEEDS).filter(k => GROUPS[DEEDS[k].g]);
 export const TOTAL = MAIN.length;
 const FEST = Object.keys(DEEDS).filter(k => DEEDS[k].g === 'fest');
-const RANKS = [[0, '初入朝堂'], [3, '名聞朝野'], [7, '社稷之臣'], [12, '國之柱石'], [17, '名垂青史'], [TOTAL, '千古流芳']];
+const RANKS = [[0, '初入朝堂'], [3, '名聞朝野'], [7, '社稷之臣'], [12, '國之柱石'], [17, '名垂青史'], [20, '千古流芳'], [TOTAL, '彪炳千秋']];
 const KEY = 'ds_deeds', read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const load = () => mergeDeeds(read(KEY), null), ends = () => { const e = read('ds_ends'); return Array.isArray(e) ? e.filter(k => ENDINGS[k] && !ENDINGS[k].fail) : []; };
 const goal = d => d.goal || 1;

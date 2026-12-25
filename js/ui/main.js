@@ -158,7 +158,7 @@ async function acctDo(fn) {
   try { await fn(); } catch (e) { av.msg = ''; say(errText(e), false); bs.forEach(b => { b.disabled = false; }); }
 }
 const val = id => $('#' + id)?.value || '';
-cloud.onForeign = m => noAsk() ? true : confirmBox(`這台裝置上還留著另一個帳號（${m}）的存檔、功業錄與結局。要把它們併入現在登入的帳號嗎？選「不併入」會清掉這台裝置上的這些資料，改用現在這個帳號的雲端存檔；原帳號登出前已備份的部分不受影響。`, '併入', '不併入'); // 反饋 #162
+cloud.onForeign = m => noAsk() ? true : confirmBox(`這台裝置上還留著另一個帳號（${m}）的存檔、功業錄、青史錄與結局。要把它們併入現在登入的帳號嗎？選「不併入」會清掉這台裝置上的這些資料，改用現在這個帳號的雲端存檔；原帳號登出前已備份的部分不受影響，但青史錄只留在這台裝置，清掉就找不回來。`, '併入', '不併入'); // 反饋 #162、#185
 cloud.onChange = () => { if (!$('#menu').hidden && !app.playing) menu(page); };   // 雲端帶回新的存檔：選單重畫
 const opts = () => ({ scenario: pref.scenario, difficulty: pref.difficulty, timed: pref.timed, start: pref.start, xmas: XMAS && xmasGift() });
 async function enter(r) { if (r.error) return app.toast(esc(r.error), 'bad'); history.replaceState(null, '', location.pathname); app.startNet(r); }
