@@ -164,7 +164,7 @@ html.lang-en .local #gauge .date b{white-space:normal;font-size:16px;line-height
 @media(max-width:480px){.workdone .pic{background-size:auto 140%}}
 @keyframes workin{from{opacity:0;transform:scale(1.03)}}
 /* 功業錄（deeds.js） */
-.sheet.deeds{width:min(calc(640px*var(--fs)),100%)}
+.sheet.deeds,.sheet.shi{width:min(calc(640px*var(--fs)),100%)}
 .drank{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.drank b{font:700 calc(23px*var(--fs)) var(--kai);color:var(--wu)}.drank span{font-weight:700}.drank small{color:var(--dim)}
 ul.deeds{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--line)}
 .deed{display:flex;align-items:center;gap:12px;padding:8px 4px;border-bottom:1px solid var(--line)}.deed>span{flex:1;min-width:0}.deed>span b{display:block;font:700 calc(18px*var(--fs)) var(--kai)}.deed>span small{display:block;color:var(--dim)}
@@ -176,7 +176,7 @@ ul.deeds{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--lin
 .endbtn{justify-content:center;margin-top:14px}.endbtn .slip{min-width:calc(130px*var(--fs))}.enddeeds{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}.enddeeds small{flex-basis:100%}.enddeeds span{font:700 calc(16px*var(--fs)) var(--kai);padding:2px 10px;border:1px solid currentColor;border-radius:4px}
 html.lang-en .dseal,html.lang-ja .dseal{font-family:"DFKai-SB","BiauKai","KaiTi",serif}
 /* 手機橫放：主選單排三欄，按鈕多了也放得進一頁 */
-@media(max-height:480px) and (min-width:640px){.home .list{grid-template-columns:repeat(3,1fr)}.home .list .slip:last-child:nth-child(odd):not(.main){grid-column:auto}.sheet.deeds{width:min(calc(900px*var(--fs)),100%)}ul.deeds{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}.deed{padding:5px 4px}}
+@media(max-height:480px) and (min-width:640px){.home .list{grid-template-columns:repeat(3,1fr)}.home .list .slip:last-child:nth-child(odd):not(.main){grid-column:auto}.sheet.deeds,.sheet.shi{width:min(calc(900px*var(--fs)),100%)}ul.deeds{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}.deed{padding:5px 4px}}
 /* 列國君主小傳（rulers.js） */
 .nation .rface{display:block;padding:0;border:0;background:none;cursor:pointer;align-self:start;color:var(--dim);font:calc(12px*var(--fs)) var(--kai);text-align:center;width:100%}.nation .rface img{display:block;width:100%;aspect-ratio:74/104;height:auto}.nation .rface small{display:block;margin-top:3px;text-decoration:underline dotted;text-underline-offset:3px}.nation .rface:hover img,.nation .rface:focus-visible img{outline:2px solid #c9973a}
 .ruler figure{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);width:min(calc(860px*var(--fs)),94vw);max-height:92vh;background:#f4ead0;border:3px solid var(--nc);border-radius:4px;box-shadow:0 10px 40px #000a;overflow:hidden;animation:heroin .28s ease-out}
@@ -295,3 +295,9 @@ html.lang-en .verdict .shil{text-align:center}
 /* 結局卡變長後（史官論贊）按鈕列固定在畫面下緣，不用捲到底才按得到 */
 .end-in .endbtn{position:sticky;bottom:0;z-index:1;margin:14px -38px -26px;padding:10px 38px 12px;background:#fbf3dc;border-top:1px solid var(--line);box-shadow:0 -10px 14px -10px #0004}
 @media(max-width:520px){.end-in .endbtn{flex-wrap:nowrap;gap:8px;padding:8px 12px 10px}.end-in .endbtn .slip{min-width:0;flex:1}}
+
+/* 第 32 版：諡號錄（沿用功業錄的列）＋結局卡「新得諡號」 */
+ul.shi .deed>span b{font-size:calc(16.5px*var(--fs));line-height:1.35}ul.shi .deed:not(.on)>span b{color:var(--dim);letter-spacing:.2em}
+.verdict .shi span.new{box-shadow:inset 0 0 0 2px #fbf3dc66,0 0 0 2px #f4ead0,0 0 0 4px #c9973a,0 2px 8px #0006}
+.verdict .shinew{margin:0 auto 8px;width:fit-content;max-width:100%;padding:1px 14px;font:700 calc(13.5px*var(--fs))/1.7 var(--kai);color:#8a5a12;border-top:1px solid #c9973a;border-bottom:1px solid #c9973a;letter-spacing:.12em}
+html.lang-en .verdict .shinew{letter-spacing:.02em}

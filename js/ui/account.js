@@ -3,7 +3,7 @@
 // 兩邊都有存檔時不是整包覆蓋，而是逐欄位留比較新的那一份，結局取聯集，功業錄逐項合併。
 import { packOk, unsigned, signPack, adoptOld } from './savesig.js';
 adoptOld(); // 要在第一次同步之前
-import { mergeDeeds } from './deedstore.js';
+import { mergeDeeds, deedsRev } from './deedstore.js';
 import { LANG } from './i18n.js'; // 驗證信跟介面語言（伺服器認得 zh-CN／en／ja，其餘當繁中；反饋 #76）
 const BASE = (window.DS_API || '').replace(/\/$/, ''), KEY = 'ds_acct', SLOTS = ['ds_save1', 'ds_save2', 'ds_save3', 'ds_auto'];
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
@@ -39,7 +39,7 @@ export function merge(a, b) {
   if (o.slots.ds_auto && (o.slots.ds_auto.at || 0) <= o.autoGone) o.slots.ds_auto = null;
   return o;
 }
-function apply(o) { for (const k of SLOTS) { { const p = get(k); if (p?.local && packOk(p) && !(p.local === 2 && (o.slots[k]?.at || 0) >= (p.at || 0))) continue; } if (o.slots[k]) set(k, o.slots[k]); else if (packOk(get(k)) || !get(k)) localStorage.removeItem(k); } set('ds_ends', o.ends); set('ds_deeds', o.deeds); if (o.autoGone) set('ds_auto_gone', o.autoGone); }
+function apply(o) { for (const k of SLOTS) { { const p = get(k); if (p?.local && packOk(p) && !(p.local === 2 && (o.slots[k]?.at || 0) >= (p.at || 0))) continue; } if (o.slots[k]) set(k, o.slots[k]); else if (packOk(get(k)) || !get(k)) localStorage.removeItem(k); } set('ds_ends', o.ends); set('ds_deeds', o.deeds); deedsRev.n++; if (o.autoGone) set('ds_auto_gone', o.autoGone); }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // 這台裝置上的存檔／功業錄／結局是哪個帳號同步過的（反饋 #162）：登出後資料留在瀏覽器，換另一個帳號登入時先問要不要併入，不再默默合併
 const OWNER = 'ds_owner', MINE = [...SLOTS, 'ds_ends', 'ds_deeds', 'ds_auto_gone'], low = e => String(e || '').trim().toLowerCase();
@@ -54,7 +54,7 @@ export const cloud = {
   get full() { return this.signedIn && !!this.st.full; },
   keep() { set(KEY, this.st); },
   /** 裝置上留著別的帳號的資料：問玩家要不要併入（onForeign 回 true＝併入）；不併入就清掉本機這幾項，改用新帳號的雲端資料。回傳有沒有清 */
-  async foreign(email) { const o = get(OWNER); this.dropped = false; if (!o || typeof o !== 'string' || o === low(email) || !hasLocal()) return false; if (await (this.onForeign ? this.onForeign(maskEmail(o)) : true)) return false; for (const k of MINE) localStorage.removeItem(k); return (this.dropped = true); },
+  async foreign(email) { const o = get(OWNER); this.dropped = false; if (!o || typeof o !== 'string' || o === low(email) || !hasLocal()) return false; if (await (this.onForeign ? this.onForeign(maskEmail(o)) : true)) return false; for (const k of MINE) localStorage.removeItem(k); deedsRev.n++; return (this.dropped = true); },
   /** 伺服器有沒有開信箱功能 */
   async available() { try { const r = await call('GET', '/acct/ping'); return r.status === 200 && !!r.body?.mail; } catch { return false; } },
   /** 存檔有變：幾秒後備份（合併連續存檔） */

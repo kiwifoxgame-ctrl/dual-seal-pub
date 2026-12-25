@@ -2,7 +2,7 @@
 // 紀錄借放在 ds_deeds.done 的 'ev_<事件鍵>'（第一次遇到的時間），所以綁了信箱會跟功業錄一起合併備份；功業件數只數 MAIN，不受影響。
 import { EVENTS } from '../core/events.js';
 import { esc, art, EVPIC } from './pane.js';
-import { mergeDeeds } from './deedstore.js';
+import { mergeDeeds, deedsRev } from './deedstore.js';
 import { FOX } from './xmas.js';
 export const SEEN = {
   sky: ['天時', ['drought', 'flood', 'locust', 'harvest', 'plague', 'comet']],
@@ -47,10 +47,10 @@ const pic = k => (k === 'xmas' ? ['xmas_fox', 28] : ['ev_' + k, EVPIC[k] ?? 50])
 const load = () => { try { return mergeDeeds(JSON.parse(localStorage.getItem(KEY)), null); } catch { return mergeDeeds(null, null); } };
 const got = (o = load()) => ALL.filter(k => o.done['ev_' + k]);
 export const seenCount = () => got().length;
-let known = null; // 記憶體快取：每幀都會呼叫，沒有新事件就不碰 localStorage
+let known = null, rev = -1; // 記憶體快取：每幀都會呼叫，沒有新事件就不碰 localStorage；紀錄被整份換掉（deedsRev）就重讀（反饋 #170）
 /** 畫面上出現的事件記進見聞錄；有新收錄時通知雲端備份 */
 export function markSeen(v, touch) {
-  if (!v?.events?.length) return; known ??= new Set(got());
+  if (!v?.events?.length) return; if (rev !== deedsRev.n) { rev = deedsRev.n; known = null; } known ??= new Set(got());
   const fresh = v.events.map(e => e.key).filter(k => ALL.includes(k) && !known.has(k)); if (!fresh.length) return;
   const o = load(); for (const k of fresh) { known.add(k); o.done['ev_' + k] ??= Date.now(); }
   try { localStorage.setItem(KEY, JSON.stringify(o)); touch?.(); } catch { /* 空間不足：下次再記 */ }
