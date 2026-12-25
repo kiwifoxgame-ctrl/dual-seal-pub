@@ -42,7 +42,7 @@ export function merge(a, b) {
 function apply(o) { for (const k of SLOTS) { { const p = get(k); if (p?.local && packOk(p) && !(p.local === 2 && (o.slots[k]?.at || 0) >= (p.at || 0))) continue; } if (o.slots[k]) set(k, o.slots[k]); else if (packOk(get(k)) || !get(k)) localStorage.removeItem(k); } set('ds_ends', o.ends); set('ds_deeds', o.deeds); deedsRev.n++; if (o.autoGone) set('ds_auto_gone', o.autoGone); }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // 這台裝置上的存檔／功業錄／結局是哪個帳號同步過的（反饋 #162）：登出後資料留在瀏覽器，換另一個帳號登入時先問要不要併入，不再默默合併
-const OWNER = 'ds_owner', MINE = [...SLOTS, 'ds_ends', 'ds_deeds', 'ds_auto_gone'], low = e => String(e || '').trim().toLowerCase();
+const OWNER = 'ds_owner', MINE = [...SLOTS, 'ds_ends', 'ds_deeds', 'ds_auto_gone', 'ds_annals'], low = e => String(e || '').trim().toLowerCase();
 const hasLocal = () => SLOTS.some(k => get(k)) || (get('ds_ends') || []).length > 0 || Object.keys(get('ds_deeds')?.done || {}).length > 0;
 export const maskEmail = e => String(e || '').replace(/^(.)[^@]*(@.*)$/, '$1***$2');
 
