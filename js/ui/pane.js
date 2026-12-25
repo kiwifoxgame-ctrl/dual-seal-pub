@@ -8,6 +8,7 @@ import { sfx } from './audio.js';
 import { showRuler } from './rulers.js';
 import { showHero } from './herobio.js';
 import { trendHTML } from './trend.js';
+import { urgentHTML, urgentToggle } from './urgent.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const wan = n => (n / 10).toFixed(1);
 const J = o => esc(JSON.stringify(o));
@@ -69,7 +70,7 @@ export class Pane {
   doUI(u) {
     if (u.ruler) return showRuler(u.ruler, this.v.nations);
     if (u.hero) { const H = this.v.heroes, ot = this.role === 'chancellor' ? 'general' : 'chancellor'; return showHero(u.hero, H, H ? [...H[this.role], ...H.pool, ...H[ot]] : [u.hero]); }
-    if (u.tab) this.tab = u.tab; if (u.city) { this.city = u.city; this.map.focus(u.city); if (u.go) this.tab = u.go; } if (u.army) { this.army = u.army; const a = this.v.armies[u.army]; if (a) { this.city = a.at; this.map.focus(a.at); } }
+    if (u.urg) urgentToggle(); if (u.tab) this.tab = u.tab; if (u.city) { this.city = u.city; this.map.focus(u.city); if (u.go) this.tab = u.go; } if (u.army) { this.army = u.army; const a = this.v.armies[u.army]; if (a) { this.city = a.at; this.map.focus(a.at); } }
     if (u.n) this.n = u.n; if (u.z) this.map.zoom(u.z); if (u.fit) this.map.fitted = false; if (u.memo !== undefined) return this.toggleMemo(); if (u.arrow) { this.ui = { arrow: true }; this.toggleMemo(false); } if (u.cancel) this.ui = {};
     if (u.preset) { this.app.send(this.role, { type: 'memo', key: u.preset, city: this.city }); this.toggleMemo(false); } if (u.court) this.app.court(true); this.render();
   }
@@ -82,7 +83,7 @@ export class Pane {
     this.map.sel = this.city; this.map.army = this.role === 'general' ? this.army : null; const set = (q, h) => { const el = this.q(q); if (el._h !== h) { const s = el.scrollTop; el.innerHTML = h; el._h = h; if (el._t === this.tab) el.scrollTop = s; el._t = this.tab; } };
     set('nav', Object.entries(TABS[this.role]).map(([k, t]) => `<button class="${this.tab === k ? 'on' : ''}" data-ui='{"tab":"${k}"}'>${t}</button>`).join(''));
     const edit = v.phase === 'govern'; this.root.classList.toggle('locked', !edit || !this.app.can(this.role) || v.ready[this.role]);
-    set('.body', this.secret(v) + this["p_" + this.tab](v)); const rd = v.ready[this.role], need = v.phase === 'govern' ? '施政完畢' : v.phase === 'council' ? '退朝施政' : '合印已畢';
+    set('.body', this.secret(v) + urgentHTML(v, this.role) + this["p_" + this.tab](v)); const rd = v.ready[this.role], need = v.phase === 'govern' ? '施政完畢' : v.phase === 'council' ? '退朝施政' : '合印已畢';
     set('footer', `${B({ memo: 1 }, '奏摺', { ui: 1 })}${B({ court: 1 }, '朝堂', { ui: 1, cls: v.events.length || v.proposals.length ? 'dot' : '' })}${v.over ? '<button class="ready" data-m="endback">回到結局</button>' : ''}<button class="ready ${rd ? 'on' : ''}" ${v.over ? 'hidden' : ''} data-a="${J({ type: 'ready', v: !rd })}" ${this.app.can(this.role) && v.phase !== 'battle' && !v.over ? '' : 'disabled'}>${rd ? '候對方…' : need}</button>`);
     set('.hint', v.over ? '大局已定，可察看各地' : this.ui.arrow ? (this.ui.arrowFrom ? '再點箭頭終點' : '點選箭頭起點') : !this.app.can(this.role) ? `${ROLE[this.role]}由對方執掌` : v.phase === 'council' ? '朝議中：可察看情報、送奏摺' : v.phase === 'seal' ? '蓋印中：請至朝堂' : rd ? '已施政完畢，等候對方' : '');
   }

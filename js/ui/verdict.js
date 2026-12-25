@@ -1,9 +1,9 @@
 // 史官論贊（第 31 版）：結局卡上依這一局的經過，給相國、大將軍各一字諡號，再寫幾句評語。純展示，只看 view，不改規則。
 // 諡法出自《逸周書・諡法解》。每個字一條 { k, h, t, on(x) }（k＝諡號錄的紀錄鍵，h＝諡號錄裡寫的「怎樣的一局會得到」，改 on 要一起改）（諡號那個字取 t 裡「」內的第一個字，見 han()）：由上往下第一個符合的就用；最後一條是預設。加字要補英日譯文（i18n_extract --check 會擋）。
-// x＝facts(v)：win 勝局、end 結局鍵、n 季數、lim 劇本期限（季）、m 最終民心、lo 民心最低、su 猜忌、hi 猜忌最高、b 戰數、w 勝數、cap 攻取城池、vas 臣服國、st 合印次數、au 專斷次數、he 在任群英、wk 完成大工
+// x＝facts(v)：win 勝局、end 結局鍵、n 季數、lim 劇本期限（季）、m 最終民心、lo 民心最低、su 猜忌、hi 猜忌最高、b 戰數、w 勝數、cap 攻取城池、lost 失去的城、vas 臣服國、st 合印次數、au 專斷次數、he 在任群英、wk 完成大工
 import { SCENARIOS } from '../core/data.js';
 import { mergeDeeds } from './deedstore.js';
-export const facts = v => { const s = v.stats || {}, h = v.history || [], a = v.autoCount || {}, m = Math.round(v.morale ?? v.over?.morale ?? 0), H = v.heroes; return { win: !FAIL.includes(v.over?.ending), end: v.over?.ending, n: (v.turn || 0) + 1, lim: SCENARIOS[v.scenario]?.limit || 80, m, lo: Math.min(m, ...h.map(x => x.morale)), su: v.suspicion || 0, hi: Math.max(v.suspicion || 0, ...h.map(x => x.susp || 0)), b: s.battles || 0, w: s.wins || 0, cap: s.captured || 0, vas: s.vassals || 0, st: s.stamps || 0, au: (a.chancellor || 0) + (a.general || 0), he: H ? H.chancellor.length + H.general.length : 0, wk: v.works?.done?.length || 0 }; };
+export const facts = v => { const s = v.stats || {}, h = v.history || [], a = v.autoCount || {}, m = Math.round(v.morale ?? v.over?.morale ?? 0), H = v.heroes; return { win: !FAIL.includes(v.over?.ending), end: v.over?.ending, n: (v.turn || 0) + 1, lim: SCENARIOS[v.scenario]?.limit || 80, m, lo: Math.min(m, ...h.map(x => x.morale)), su: v.suspicion || 0, hi: Math.max(v.suspicion || 0, ...h.map(x => x.susp || 0)), b: s.battles || 0, w: s.wins || 0, cap: s.captured || 0, lost: s.lost || 0, vas: s.vassals || 0, st: s.stamps || 0, au: (a.chancellor || 0) + (a.general || 0), he: H ? H.chancellor.length + H.general.length : 0, wk: v.works?.done?.length || 0 }; };
 const FAIL = ['capital', 'revolt', 'suspicion', 'time'];
 export const WEN = [
   { k: 'you', h: '君臣猜忌滿百，國事敗於內鬥。', t: '相國諡「幽」——壅遏不通曰幽。', on: x => x.end === 'suspicion' },
@@ -17,11 +17,12 @@ export const WEN = [
 export const WU = [
   { k: 'min', h: '國亡於都城陷落、民變或猜忌。', t: '大將軍諡「愍」——在國遭憂曰愍。', on: x => !x.win && x.end !== 'time' },
   { k: 'xiang', h: '天命時限已盡；或一統天下而歷六戰以上、勝不及六成。', t: '大將軍諡「襄」——甲冑有勞曰襄。', on: x => !x.win || (x.b >= 6 && x.w < x.b * 0.6) },
-  { k: 'jing', h: '一統天下，全程不過兩戰。', t: '大將軍諡「靖」——柔德安眾曰靖。', on: x => x.b <= 2 },
+  // 第 34 版（反饋 #179）：AI 對 AI 模擬裡一統的局至少十餘戰、多半攻下八城，原本的「不過兩戰＝靖」「攻取四城＝桓」「以上皆非＝莊」幾乎拿不到 → 改看失城與用時。分布用 node test/shistat.mjs 看
+  { k: 'jing', h: '一統天下，全程未失一城。', t: '大將軍諡「靖」——柔德安眾曰靖。', on: x => !x.lost },
   { k: 'wu', h: '一統天下，六勝以上且勝率八成。', t: '大將軍諡「武」——克定禍亂曰武。', on: x => x.w >= 6 && x.w >= x.b * 0.8 },
-  { k: 'lie', h: '一統天下，攻取八城以上。', t: '大將軍諡「烈」——有功安民曰烈。', on: x => x.cap >= 8 },
-  { k: 'huan', h: '一統天下，攻取四城以上。', t: '大將軍諡「桓」——辟土服遠曰桓。', on: x => x.cap >= 4 },
-  { k: 'zhuang', h: '一統天下，而未得以上諸諡。', t: '大將軍諡「莊」——勝敵志強曰莊。', on: () => true },
+  { k: 'huan', h: '一統天下，所用時日不到天命時限的四成。', t: '大將軍諡「桓」——辟土服遠曰桓。', on: x => x.n <= x.lim * 0.4 },
+  { k: 'zhuang', h: '一統天下，其間曾失五城以上。', t: '大將軍諡「莊」——勝敵志強曰莊。', on: x => x.lost >= 5 },
+  { k: 'lie', h: '一統天下，而未得以上諸諡。', t: '大將軍諡「烈」——有功安民曰烈。', on: () => true },
 ];
 // 評語：依序挑符合的，最多三句（同一組 g 只取一句）
 export const LINES = [
@@ -73,7 +74,7 @@ const row = (k, o, g) => { const at = o.done['shi_' + k.k];
 /** 主選單「功業錄 → 諡號錄」頁 */
 export function shiHTML(back) {
   const o = load(), G = { wen: ['相國', WEN], wu: ['大將軍', WU] };
-  return `<h2>諡號錄</h2><p class="drank"><b>諡號 ${shiCount(o)}／${SHI_TOTAL}</b><small>每打完一局，史官替相國、大將軍各擬一字諡號；得過的字都收在這裡</small></p>
+  return `<h2>諡號錄</h2><p class="drank"><b>諡號 ${shiCount(o)}／${SHI_TOTAL}</b><small>每打完一局，史官替相國、大將軍各擬一字諡號；得過的字都收在這裡</small><small class="shiord">同時合乎數條時，取排在前面的那一條</small></p>
 <div class="seg dtabs">${Object.entries(G).map(([g, [n, l]]) => `<button class="slip ${g === tab ? 'on' : ''}" data-m="shitab" data-v="${g}">${n}<small>${l.filter(k => o.done['shi_' + k.k]).length}／${l.length}</small></button>`).join('')}</div>
 <ul class="deeds shi">${G[tab][1].map(k => row(k, o, tab)).join('')}</ul><div class="row">${back}</div>`;
 }
