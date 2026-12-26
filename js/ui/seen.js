@@ -5,9 +5,9 @@ import { esc, art, EVPIC } from './pane.js';
 import { mergeDeeds, deedsRev } from './deedstore.js';
 import { FOX } from './xmas.js';
 export const SEEN = {
-  sky: ['天時', ['drought', 'flood', 'locust', 'harvest', 'plague', 'comet']],
-  folk: ['民情', ['refugees', 'petition', 'merchants', 'rhyme', 'deserters', 'exam']],
-  court: ['朝堂', ['heir', 'talent', 'peace', 'slander', 'traitor', 'debate', 'poach', 'recommend']],
+  sky: ['天時', ['drought', 'flood', 'locust', 'harvest', 'plague', 'comet', 'blizzard']],
+  folk: ['民情', ['refugees', 'petition', 'merchants', 'rhyme', 'deserters', 'exam', 'salt']],
+  court: ['朝堂', ['heir', 'talent', 'peace', 'slander', 'traitor', 'debate', 'poach', 'recommend', 'hunt']],
   secret: ['密報', ['spy', 'embezzle', 'bribe', 'mutiny', 'granary']],
   fest: ['時令', ['xmas', 'xlantern']],
 };
@@ -18,6 +18,9 @@ export const NOTES = {
   locust: '蝗起於旱後荒灘。古法掘溝火焚，一夜可盡十里；也有人說，蝗蟲所過而秋毫無犯的地方，必有賢吏。',
   harvest: '豐年穀賤，農家反而發愁。先王設倉平糴，取有餘補不足，「五穀豐登」四個字才算真是喜事。',
   plague: '時疫多起於兵後與水後。醫官分發湯藥，閉坊十日；坊門上貼的那張黃紙，百姓叫它「平安帖」。',
+  blizzard: '北地有句老話：雪厚三尺，炭貴如金。雪災裡凍死的人，向來比餓死的多；官倉門前那一筐炭，百姓記得比一石米還久。',
+  salt: '鹽是百姓一日也少不得的東西，所以歷代都拿它生錢。鹽引一紙，換來的是眼前的銀子，押出去的是往後每一戶灶上的鹹淡。',
+  hunt: '天子秋狩，名為圍獵，實為閱兵。幼主第一次挽弓，箭落在十步之外，三軍卻齊聲喝采——喝的不是那一箭。',
   comet: '欽天監歷代記下的彗星有二十七次，應驗的不過三次。只是天象一出，人心先動，動的從來不是星。',
   refugees: '流民所至，可為患，也可為兵為農。開城那一日，史官只記人數；多年後回頭看，記下的其實是國運。',
   petition: '新附之城，最怕朝令夕改。請願書上按滿了紅手印，一個手印是一戶人家，求的不過是一季安穩。',

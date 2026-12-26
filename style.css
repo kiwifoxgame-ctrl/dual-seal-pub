@@ -235,7 +235,7 @@ ul.seen{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-col
 @media(max-width:480px){.snote{flex-direction:column;gap:4px;padding:6px 14px 12px}.snote i{margin-top:0}}
 .xmas .seenbig figure{border-color:#7d1f17;box-shadow:0 0 0 3px #c9973a,0 10px 40px #000a}
 @media(max-width:640px){ul.seen{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sc>button,.sq{height:clamp(60px,12vh,120px)}}
-@media(max-height:480px) and (min-width:640px){.sc>button,.sq{height:22vh}ul.seen{gap:6px 12px}}
+@media(max-height:480px) and (min-width:640px){.sc>button,.sq{height:22vh}ul.seen{gap:6px 12px;grid-template-columns:repeat(5,minmax(0,1fr))}}
 .sheet.seen .dtabs{flex-wrap:wrap}.sheet.seen .dtabs .slip{flex:1 1 0;min-width:min-content}
 @media(max-width:640px){.sheet.seen .dtabs .slip{flex-basis:28%}}
 /* 國勢圖（trend.js）：四張小折線圖，各自刻度 */
