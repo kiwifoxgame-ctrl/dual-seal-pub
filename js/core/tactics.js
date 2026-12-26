@@ -1,22 +1,36 @@
 // 親征：即時戰術小遊戲模擬。我方永遠在左（side 0），敵方在右（side 1）
 import { UNITS, CITY, TERRAIN } from './data.js';
-import { terrainMul } from './combat.js';
+import { terrainMul, surround } from './combat.js';
+import { guardDefense } from './family.js';
+import { heroIs } from './heroes.js';
+import { workIs } from './works.js';
 const ME = 'jing';
 export const FW = 1000, FH = 560, LIMIT = 150;
 const GATE = [225, 335];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const FORMS = { none: { name: '散陣', atk: 1, def: 1, spd: 1 }, feng: { name: '鋒矢', atk: 1.25, def: 0.85, spd: 1.1, desc: '攻 +25%、守 −15%' }, fang: { name: '方圓', atk: 0.9, def: 1.35, spd: 0.7, desc: '守 +35%、行動遲緩' }, he: { name: '鶴翼', atk: 1.08, def: 1, spd: 1, rng: 1.2, desc: '射程 +20%、攻 +8%' } };
 
+/** 親征也吃戰略層的戰力加成（反饋 #197）：和 engine.js startFight／combat.js cityDefense 同一組數字。回傳 [鍵, 哪一方(0 我 1 敵), 倍率]，畫面照這份列出來 */
+export function battleBuffs(s, f) {
+  const meAtt = f.by === ME, c = s.cities[f.city], l = [], add = (k, side, v) => { if (v > 1.001) l.push([k, side, Math.round(v * 100) / 100]); };
+  if (meAtt || c.owner === ME) add('jungong', 0, s.reform === 'jungong' ? 1.1 : 1);
+  if (meAtt) add('huo', 0, heroIs(s, 'huo') ? 1.08 : 1);
+  add('wei', meAtt ? 0 : 1, surround(s, f.city, f.by));
+  if (c.owner === ME) { add('mo', 0, heroIs(s, 'mo') ? 1.15 : 1); add('wall', 0, workIs(s, 'wall') ? 1.2 : 1); add('guard', 0, guardDefense(s, f.city)); }
+  else if (meAtt) add('turtle', 1, s.nations[c.owner]?.style === 'turtle' ? 1.2 : 1);
+  return l;
+}
 export function createBattle(s, f) {
   const meAtt = f.by === ME, c = s.cities[f.city], terrain = CITY[f.city].terrain;
-  const b = { fight: f, city: f.city, terrain, meAtt, foe: meAtt ? f.vs : f.by, t: 0, units: [], form: ['none', 'none'], cd: {}, fx: [], done: false, doneT: 0, outcome: null, result: null, speed: 1, nid: 1, start: {}, acc: 0, weather: s.turn % 4 === 3 ? 'snow' : 'clear' };
+  const b = { fight: f, city: f.city, terrain, meAtt, foe: meAtt ? f.vs : f.by, t: 0, units: [], form: ['none', 'none'], cd: {}, fx: [], done: false, doneT: 0, outcome: null, result: null, speed: 1, nid: 1, start: {}, acc: 0, weather: s.turn % 4 === 3 ? 'snow' : 'clear', buffs: battleBuffs(s, f) };
   const wall = c.wall, siegeSide = meAtt ? 0 : 1;
   b.wall = wall >= 1 ? { x: meAtt ? 660 : 340, hp: 140 + wall * 130, max: 140 + wall * 130, side: meAtt ? 1 : 0 } : null;
   const add = (ids, side) => {
     const as = ids.map(i => s.armies[i]).filter(Boolean), u = {}; let n = 0, m = 0, tr = 0, sk = 0;
     for (const a of as) for (const k in a.units) { u[k] = (u[k] || 0) + a.units[k]; n += a.units[k]; m += a.morale * a.units[k]; tr += a.train * a.units[k]; sk += a.skill * a.units[k]; }
     const isDef = (side === 0) !== meAtt; if (isDef && c.pop > 0) { const mil = Math.max(1, Math.round(c.pop * 0.035)); u.militia = mil; }
-    const q = n ? (1 + tr / n * 0.1) * (0.92 + sk / n * 0.05) : 1, mor = n ? m / n : 45, size = Math.max(1.5, n / 8), list = [];
+    let wk = 0; for (const a of as) for (const k in a.units) wk += (a.weak || 1) * a.units[k];
+    const q = (n ? (1 + tr / n * 0.1) * (0.92 + sk / n * 0.05) * wk / n : 1) * b.buffs.filter(x => x[1] === side).reduce((t, x) => t * x[2], 1), mor = n ? m / n : 45, size = Math.max(1.5, n / 8), list = [];
     for (const k in u) { let left = u[k]; const cnt = Math.max(1, Math.round(left / size)); for (let i = 0; i < cnt; i++) list.push([k === 'militia' ? 'inf' : k, left / cnt, k === 'militia']); }
     const row = { inf: 0, cav: 1, navy: 1, arc: 2, siege: 3 }, cols = {}; list.sort((a, z) => row[a[0]] - row[z[0]]);
     for (const [k] of list) cols[row[k]] = (cols[row[k]] || 0) + 1; const used = {};
